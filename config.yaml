@@ -1,0 +1,47 @@
+# Settings for the audiobook tool. ./audiobook.command passes this file in automatically,
+# so you don't need to type options on the command line.
+# Command-line options (for example --rate 0.8) still win over this file for that one run.
+#
+# Changing the voice, speed or pauses regenerates the audio, which uses Azure characters again.
+# Test changes with:  ./audiobook.command preview "book.epub" --chapter 3
+
+# ---------------------------------------------------------------- Voice
+# Run ./audiobook.command voices to see all Turkish voices. tr-TR-EmelNeural is female, tr-TR-AhmetNeural is male.
+voice: tr-TR-EmelNeural
+
+# Speaking speed. 1.0 is normal. Between 0.5 and 2.0.  0.9 or 0.85 is calmer and easier to follow.
+rate: 1.0
+
+# ---------------------------------------------------------------- Pauses (seconds of silence)
+# Between paragraphs.
+pause_paragraph: 0.6
+# After the chapter title is announced.
+pause_title: 1.0
+# For a scene break in the book such as "* * *".
+pause_scene_break: 1.8
+
+# ---------------------------------------------------------------- Files
+# Speak the book title and author at the start of the first file.
+intro: true
+
+# Split chapters longer than this many minutes into parts ("03 - Title (1 of 3).mp3").
+# Leave empty to keep one file per chapter. Example: max_part_minutes: 30
+max_part_minutes:
+
+# MP3 quality. "64k" is good for speech and keeps files small. "96k" is higher quality.
+bitrate: 64k
+
+# ---------------------------------------------------------------- Advanced (rarely needed)
+# EPUB sections shorter than this many characters are joined to the previous chapter.
+min_chapter_chars: 1200
+# PDFs without detectable chapters are cut into parts of about this many characters.
+pdf_part_chars: 30000
+# Largest piece of text sent to the voice service in one request.
+max_chunk_chars: 2000
+# Slow down requests if Azure's free tier complains about rate limits. Example: requests_per_minute: 15
+requests_per_minute:
+
+# ---------------------------------------------------------------- Pronunciation fixes
+# Words the voice reads wrongly:  word: how it should sound   (not case sensitive, whole words only)
+pronunciations:
+  # Beethoven: Betoven
