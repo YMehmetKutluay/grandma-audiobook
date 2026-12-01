@@ -109,6 +109,8 @@ pause_paragraph: 0.8         # seconds of silence between paragraphs
 pause_title: 1.5             # seconds of silence after the chapter title
 pause_scene_break: 2.0       # seconds of silence for a scene break such as "* * *"
 pause_sentence: 0.5         # seconds of silence after each sentence (0 = off)
+soften_future_verbs: true   # cloned voice only: read a sentence-final "olacak" as "olucak"
+soften_present_verbs: false # cloned voice only: read a sentence-final "geliyor" as "geliyo"
 intro: true                  # speak the book title and author at the start
 max_part_minutes:            # empty = one file per chapter; 30 = split chapters longer than 30 minutes
 ```

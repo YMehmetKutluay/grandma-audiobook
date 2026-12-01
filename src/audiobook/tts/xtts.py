@@ -16,6 +16,7 @@ class XttsProvider:
     name = "xtts"
     max_chars = 220  # XTTS warns that Turkish pieces over 226 characters may come out truncated
     audio_ext = "wav"
+    spoken_spelling = True  # a cloned voice reads respelled text (olucak) as the person would say it
 
     def __init__(self, url: str | None = None, timeout: float = 900.0):
         self._url = (url or os.environ.get("XTTS_URL") or DEFAULT_URL).rstrip("/")
