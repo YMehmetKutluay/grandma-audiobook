@@ -5,6 +5,12 @@ from __future__ import annotations
 import re
 
 _SENTENCE_END_RE = re.compile(r"(?<=[.!?…])[\"')\]]*\s+")
+_ENDS_SENTENCE_RE = re.compile(r"[.!?…][\"')\]»”’]*$")
+
+
+def ends_sentence(chunk: str) -> bool:
+    return bool(_ENDS_SENTENCE_RE.search(chunk.rstrip()))
+
 
 
 def _split_sentences(paragraph: str) -> list[str]:
@@ -55,8 +61,11 @@ def _split_long(sentence: str, limit: int) -> list[str]:
     return pieces
 
 
-def chunk_paragraph(paragraph: str, max_chars: int) -> list[str]:
-    """Split one paragraph into chunks of at most max_chars, merging short sentences together."""
+def chunk_paragraph(paragraph: str, max_chars: int, one_sentence_per_chunk: bool = False) -> list[str]:
+    """Split one paragraph into chunks of at most max_chars, merging short sentences together.
+
+    With one_sentence_per_chunk, a chunk never contains the end of one sentence and the start of the next,
+    so the caller can put a pause between sentences."""
     if max_chars < 50:
         raise ValueError("max_chars must be at least 50")
     paragraph = " ".join(paragraph.split())
@@ -66,6 +75,9 @@ def chunk_paragraph(paragraph: str, max_chars: int) -> list[str]:
     chunks: list[str] = []
     current = ""
     for sentence in _split_sentences(paragraph):
+        if one_sentence_per_chunk and current:
+            chunks.append(current)
+            current = ""
         for piece in _split_long(sentence, max_chars):
             candidate = f"{current} {piece}".strip()
             if len(candidate) <= max_chars:

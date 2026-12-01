@@ -119,3 +119,15 @@ def test_chunks_merge_short_sentences():
 
 def test_chunk_empty():
     assert chunk_paragraph("   ", 100) == []
+def test_one_sentence_per_chunk_when_asked():
+    assert chunk_paragraph("Bir. İki. Üç.", 200, one_sentence_per_chunk=True) == ["Bir.", "İki.", "Üç."]
+def test_one_sentence_per_chunk_still_splits_long_sentences_and_loses_nothing():
+    text = "Kısa cümle. " + "Uzun, " * 30 + "bir cümle sonu. Son."
+    chunks = chunk_paragraph(text, 60, one_sentence_per_chunk=True)
+    assert all(len(c) <= 60 for c in chunks)
+    assert " ".join(chunks).split() == text.split()
+    assert chunks[0] == "Kısa cümle." and chunks[-1] == "Son."
+def test_ends_sentence():
+    from audiobook.text import ends_sentence
+    assert ends_sentence("Gitti.") and ends_sentence("Gitti?\u201d") and ends_sentence("Gitti…")
+    assert not ends_sentence("Gitti,") and not ends_sentence("Gitti")

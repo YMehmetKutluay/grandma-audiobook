@@ -289,3 +289,21 @@ def test_damaged_mp3_is_detected(tmp_path):
     bad.write_bytes(data[:2000] + b"\x00" * 3000 + data[5000:])
     with pytest.raises(AudioError, match="damaged"):
         audio.verify_mp3(bad)
+def test_sentence_pause_adds_silence_between_sentences_only(tmp_path):
+    text = "Birinci cümle burada. İkinci cümle burada. Üçüncü cümle burada."
+    off, off_provider = make_pipeline(tmp_path / "off", intro=False)
+    on, on_provider = make_pipeline(tmp_path / "on", intro=False, pause_sentence=1.0)
+    off.build(make_book([text]))
+    on.build(make_book([text]))
+    a = duration(tmp_path / "off" / "mp3" / "01 - Giriş.mp3")
+    b = duration(tmp_path / "on" / "mp3" / "01 - Giriş.mp3")
+    # Three sentences: a pause after the first two only (the paragraph pause follows the last one).
+    assert 1.5 < b - a < 2.5
+    assert len(off_provider.calls) < len(on_provider.calls)  # sentences are no longer merged into one request
+def test_sentence_pause_defaults_to_off_and_changes_the_fingerprint(tmp_path):
+    assert Settings().pause_sentence == 0.0
+    book = make_book()
+    first, provider = make_pipeline(tmp_path)
+    first.build(book)
+    again = Pipeline(provider, Settings(provider="fake", voice="fake-voice", pause_sentence=0.5), tmp_path, sleep=lambda s: None)
+    assert again.build(book).skipped == 0

@@ -19,6 +19,9 @@ pause_paragraph: 0.6
 pause_title: 1.0
 # For a scene break in the book such as "* * *".
 pause_scene_break: 1.8
+# After each sentence (at a full stop, question mark or exclamation mark). 0 turns it off.
+# Each sentence then becomes its own voice request, so the first run takes a little longer.
+pause_sentence: 0.5
 
 # ---------------------------------------------------------------- Files
 # Speak the book title and author at the start of the first file.

@@ -108,6 +108,7 @@ rate: 0.9                    # speaking speed: 0.5 to 2.0, 1.0 is normal
 pause_paragraph: 0.8         # seconds of silence between paragraphs
 pause_title: 1.5             # seconds of silence after the chapter title
 pause_scene_break: 2.0       # seconds of silence for a scene break such as "* * *"
+pause_sentence: 0.5         # seconds of silence after each sentence (0 = off)
 intro: true                  # speak the book title and author at the start
 max_part_minutes:            # empty = one file per chapter; 30 = split chapters longer than 30 minutes
 ```

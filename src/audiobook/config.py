@@ -30,9 +30,10 @@ class Settings:
     pause_paragraph: float = 0.6  # seconds of silence between paragraphs
     pause_title: float = 1.0  # seconds of silence after a chapter title
     pause_scene_break: float = 1.8  # seconds of silence for a scene break such as "* * *"
+    pause_sentence: float = 0.0  # seconds of silence after each sentence; 0 = off (sentences are merged into one request)
 
 
-_PAUSE_FIELDS = ("pause_paragraph", "pause_title", "pause_scene_break")
+_PAUSE_FIELDS = ("pause_paragraph", "pause_title", "pause_scene_break", "pause_sentence")
 _MAX_PAUSE = 10.0
 
 
