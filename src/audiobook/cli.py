@@ -132,7 +132,9 @@ def _describe(settings: Settings) -> str:
     split = f", chapters split at {settings.max_part_minutes:g} min" if settings.max_part_minutes else ""
     return (
         f"Voice {settings.voice}, speed {settings.rate:g}, pauses: paragraph {settings.pause_paragraph:g}s / "
-        f"title {settings.pause_title:g}s / scene break {settings.pause_scene_break:g}s{split}"
+        f"title {settings.pause_title:g}s / scene break {settings.pause_scene_break:g}s"
+        + (f" / sentence {settings.pause_sentence:g}s" if settings.pause_sentence else "")
+        + split
     )
 
 

@@ -19,7 +19,17 @@ pause_paragraph: 0.6
 pause_title: 1.0
 # For a scene break in the book such as "* * *".
 pause_scene_break: 1.8
+# After each sentence (at a full stop, question mark or exclamation mark). 0 turns it off.
+# Each sentence then becomes its own voice request, so the first run takes a little longer.
+pause_sentence: 0.5
 
+# ---------------------------------------------------------------- Spoken verb forms (cloned XTTS voice only)
+# Spoken Turkish softens the last verb of a sentence: it is written "olacak" but said "olucak".
+# With these on, the text sent to the voice is respelled that way. The book text is not changed, and the Azure voices ignore these.
+# Future tense: olacak -> olucak, gelecek -> gelicek, yapacağım -> yapıcam
+soften_future_verbs: true
+# Present tense, the dropped r: geliyor -> geliyo, geliyorum -> geliyom. Off until the narrator confirms she says it this way.
+soften_present_verbs: false
 # ---------------------------------------------------------------- Files
 # Speak the book title and author at the start of the first file.
 intro: true

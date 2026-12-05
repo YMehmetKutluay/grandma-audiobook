@@ -21,7 +21,7 @@ from .errors import AudioError, AudiobookError, BuildError, SelectionError, TTSE
 from .model import Book, Chapter
 from .naming import chapter_filename, chapter_title
 from .tagging import tag_mp3
-from .text import apply_pronunciations, chunk_paragraph, normalize_text
+from .text import apply_pronunciations, chunk_paragraph, ends_sentence, make_softener, normalize_text
 from .text.pronounce import Pronunciations
 from .tts import TTSProvider, synthesize_with_retry
 
@@ -70,7 +70,13 @@ def parse_selection(spec: str | None, total: int) -> set[int] | None:
 # --- text preparation -----------------------------------------------------------------
 
 
-def prepare_paragraphs(text: str, settings: Settings, provider_max: int, pronunciations: Pronunciations) -> list[list[str]]:
+def prepare_paragraphs(
+    text: str,
+    settings: Settings,
+    provider_max: int,
+    pronunciations: Pronunciations,
+    respell: Callable[[str], str] | None = None,
+) -> list[list[str]]:
     """Chapter text -> list of paragraphs, each a list of speakable chunks."""
     limit = min(settings.max_chunk_chars, provider_max)
     result = []
@@ -79,8 +85,10 @@ def prepare_paragraphs(text: str, settings: Settings, provider_max: int, pronunc
             continue
         paragraph = apply_pronunciations(paragraph, pronunciations)
         paragraph = normalize_text(paragraph)
+        if respell is not None:
+            paragraph = respell(paragraph)
         # Chunks with nothing to pronounce (e.g. "* * *") make TTS services return empty audio. Never send them.
-        chunks = [c for c in chunk_paragraph(paragraph, limit) if _SPEAKABLE_RE.search(c)]
+        chunks = [c for c in chunk_paragraph(paragraph, limit, settings.pause_sentence > 0) if _SPEAKABLE_RE.search(c)]
         # A paragraph with no speakable text is a scene break: kept as an empty entry that becomes a longer pause.
         result.append(chunks)
     return result
@@ -166,6 +174,12 @@ class Pipeline:
         self._sleep = sleep
         self.state_path = out_dir / "state.json"
         self._voice_id = settings.voice
+        # Respelling verbs the way they are spoken only suits voices that imitate a person (XTTS), not the fixed Azure voices.
+        self._respell = (
+            make_softener(settings.soften_future_verbs, settings.soften_present_verbs)
+            if getattr(provider, "spoken_spelling", False)
+            else None
+        )
 
     # -- synthesis ---
 
@@ -188,7 +202,7 @@ class Pipeline:
 
     def _spoken_pcm(self, chunks: list[str], counter: list[int], total: int) -> bytes:
         parts = []
-        for chunk in chunks:
+        for number, chunk in enumerate(chunks):
             path = self._synthesize(chunk)
             try:
                 parts.append(audio.decode_to_pcm(path))
@@ -197,6 +211,9 @@ class Pipeline:
                 log.warning("Discarding unreadable cached audio %s", path.name)
                 path.unlink(missing_ok=True)
                 parts.append(audio.decode_to_pcm(self._synthesize(chunk)))
+            # A pause after each finished sentence, except the last piece: the caller adds the paragraph pause there.
+            if self.settings.pause_sentence > 0 and number < len(chunks) - 1 and ends_sentence(chunk):
+                parts.append(audio.silence(self.settings.pause_sentence))
             counter[0] += 1
             self.progress.chunk_done(counter[0], total)
         return b"".join(parts)
@@ -214,6 +231,10 @@ class Pipeline:
         # Only added when changed from the default, so chapters built before this setting existed stay valid.
         if s.pause_scene_break != _DEFAULT_SCENE_BREAK_PAUSE:
             parts.append(["scene_break", s.pause_scene_break])
+        if s.pause_sentence:
+            parts.append(["sentence", s.pause_sentence])
+        if self._respell is not None:
+            parts.append(["soften", s.soften_future_verbs, s.soften_present_verbs])
         payload = json.dumps(parts, ensure_ascii=False)
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
@@ -222,7 +243,7 @@ class Pipeline:
         pmax = self.provider.max_chars
         title = chapter_title(chapter.index, chapter.title)
 
-        paragraphs = prepare_paragraphs(chapter.text, s, pmax, self.pronunciations)
+        paragraphs = prepare_paragraphs(chapter.text, s, pmax, self.pronunciations, self._respell)
         title_chunks = prepare_spoken(title, s, pmax, self.pronunciations)
         intro_chunks = prepare_spoken(intro_text(book), s, pmax, self.pronunciations) if (s.intro and first) else []
 
@@ -342,7 +363,7 @@ class Pipeline:
             self._resolve_voice()
         except TTSError as exc:
             raise BuildError(f"Preview failed: {exc}") from exc
-        prepared = prepare_paragraphs(chapter.text, s, self.provider.max_chars, self.pronunciations)[:paragraphs]
+        prepared = prepare_paragraphs(chapter.text, s, self.provider.max_chars, self.pronunciations, self._respell)[:paragraphs]
         if not prepared:
             raise SelectionError(f"Chapter {chapter_index} has no text to preview.")
         total = sum(len(c) for c in prepared)

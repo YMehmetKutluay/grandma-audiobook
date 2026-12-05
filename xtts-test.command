@@ -2,8 +2,8 @@
 # Try a cloned voice on the first chapter of the book. One command does everything:
 # prepares the recording, starts the voice server, renders, and stops the server again.
 #
-#   ./xtts-test.command mom            quick test: the first 3 paragraphs of chapter 3 (about 3 minutes)
-#   ./xtts-test.command mom --full     the whole of chapter 3 (about 50 minutes, keep the Mac plugged in)
+#   ./xtts-test.command mom            the whole of chapter 3 (about 50 minutes, keep the Mac plugged in)
+#   ./xtts-test.command mom --quick    quick test: the first 3 paragraphs of chapter 3 (about 3 minutes)
 #   ./xtts-test.command               uses the newest recording in voices/
 #
 # "mom" is the name of a recording in the voices/ folder: voices/mom.m4a (or .mp3, .wav, ...).
@@ -11,14 +11,15 @@
 # See docs/voice-sample.md for the text to record.
 
 CHAPTER=3        # 3 = "BİRİNCİ BÖLÜM", the first real chapter (1 = title page, 2 = preface)
-PARAGRAPHS=3     # length of the quick test
+PARAGRAPHS=3     # length of the --quick test
 
 cd "$(dirname "$0")" || exit 1
 
 name=""
-full=0
+full=1
 for arg in "$@"; do
   case "$arg" in
+    --quick) full=0 ;;
     --full) full=1 ;;
     -*) echo "Unknown option $arg" >&2; exit 1 ;;
     *) name="$arg" ;;
