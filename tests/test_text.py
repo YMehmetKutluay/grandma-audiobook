@@ -1,6 +1,13 @@
 import pytest
 
-from audiobook.text import apply_pronunciations, chunk_paragraph, clean_text, load_pronunciations, normalize_text
+from audiobook.text import (
+    apply_pronunciations,
+    chunk_paragraph,
+    clean_text,
+    load_pronunciations,
+    normalize_text,
+    pronunciations_from_mapping,
+)
 from audiobook.text.turkish import number_to_words, ordinal_to_words, tr_lower, tr_upper
 
 
@@ -131,3 +138,28 @@ def test_ends_sentence():
     from audiobook.text import ends_sentence
     assert ends_sentence("Gitti.") and ends_sentence("Gitti?\u201d") and ends_sentence("Gitti…")
     assert not ends_sentence("Gitti,") and not ends_sentence("Gitti")
+@pytest.mark.parametrize(
+    "written, spoken",
+    [
+        ("Londra Merkez KŞM Müdürü geldi.", "Londra Merkez ke, şe, me, Müdürü geldi."),
+        ("Zaten F.S. 632'de bu soru sorulmazdı.", "Zaten fe, se, altı yüz otuz ikide bu soru sorulmazdı."),
+        ("F.S.632'nin yapısı.", "fe, se, altı yüz otuz ikinin yapısı."),
+        ("bir Y.Ş.İ. yaptırsan iyi olur.", "bir ye, şe, i, yaptırsan iyi olur."),
+        ("H.G. Wells'in kitabı.", "he, ge, Wells'in kitabı."),
+        ("BBC'nin haberi, TBMM'de.", "be, be, cenin haberi, te, be, me, mede."),
+        ("Sonuç: F.S.", "Sonuç: fe, se."),
+    ],
+)
+def test_acronyms_are_spelled_letter_by_letter(written, spoken):
+    assert normalize_text(written) == spoken
+@pytest.mark.parametrize(
+    "text",
+    ["ÜÇÜNCÜ BÖLÜM", "NATO ile NASA", "XIV. Louis geldi", "J. Smith geldi", "Dr. Aydın geldi", "TAZELİĞİ GARANTİLİDİR"],
+)
+def test_capital_words_with_vowels_roman_numerals_and_single_initials_are_not_spelled(text):
+    spelled = normalize_text(text)
+    assert "," not in spelled and " be" not in spelled
+    assert spelled.replace("doktor", "Dr.") == text or text.startswith("Dr.")
+def test_acronym_in_pronunciations_overrides_the_automatic_rule():
+    entries = pronunciations_from_mapping({"KŞM": "kuluçka merkezi"})
+    assert normalize_text(apply_pronunciations("KŞM Müdürü", entries)) == "kuluçka merkezi Müdürü"

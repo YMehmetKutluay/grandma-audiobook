@@ -53,5 +53,8 @@ requests_per_minute:
 
 # ---------------------------------------------------------------- Pronunciation fixes
 # Words the voice reads wrongly:  word: how it should sound   (not case sensitive, whole words only)
+# Acronyms are spelled out letter by letter on their own: initials such as F.S. or H.G., and capital letters
+# without a vowel such as KŞM or TBMM. Capital words that do contain a vowel (ABD, FBI) are read as words,
+# so list them here:  ABD: a be de
 pronunciations:
   # Beethoven: Betoven
