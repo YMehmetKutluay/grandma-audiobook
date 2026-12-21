@@ -211,6 +211,40 @@ Notes:
 - Podcasts keep their own listening position. If you replace the audio of a chapter she has started, she starts that
   chapter again.
 
+### A photo for the podcast
+Put a picture next to the book, in the `books/` folder, named like the book (`Aldous Huxley - Cesur Yeni Dünya.jpg`)
+or simply `cover.jpg` (`.jpeg` and `.png` work too). It replaces the cover inside the EPUB, if there is one. The
+tool crops it to a centered square, sizes it to 2000 x 2000 pixels (Apple Podcasts asks for 1400 to 3000) and turns
+iPhone photos the right way up. It appears as the show's picture and on every episode in the Podcasts app, and
+inside each MP3 (lock screen and car displays). The `books/` folder is not committed to git.
+For a person with poor eyesight, pick a photo with one clear subject and strong contrast. Send a square photo if you
+can: otherwise the middle square is used and the edges are cut off.
+Adding or changing the picture re-tags every chapter (fast, no new speech) and `publish` uploads them again as new
+episodes, because the picture is part of the MP3 files.
+### The link does not open on some Wi-Fi networks (Turkey)
+Symptom: the link works on mobile data but not on a home Wi-Fi. The files are fine, the network is the problem.
+Reports on the Cloudflare community forum describe Turkish internet providers blocking or throttling parts of
+Cloudflare's address ranges, sometimes only for one provider (Türk Telekom is mentioned most) and sometimes by name
+lookup (DNS). The `r2.dev` address lives on those ranges. A custom domain on Cloudflare uses the same ranges, so it
+may not help.
+1. **Find out what is blocked.** On the Mac, connected to the Wi-Fi that causes trouble, run
+   `python3 tools/check_link.py`. It tests your storage address and Cloudflare, Amazon S3, Google Cloud Storage,
+   Backblaze B2 and Bunny, and shows the step that fails.
+2. **If the name lookup is the problem** (the tool says other DNS servers work): on the iPhone, Settings, Wi-Fi, the
+   `i` next to the network, Configure DNS, Manual, and use `1.1.1.1` and `8.8.8.8`. Or change it once in the router.
+3. **If Cloudflare is blocked but another service opens:** move the files there. Only `.env` changes. For Amazon S3:
+   create a bucket in `eu-central-1`, switch off "Block all public access", add a bucket policy that allows
+   `s3:GetObject` for everyone, create an access key, and set
+   ```
+   S3_ENDPOINT=https://s3.eu-central-1.amazonaws.com
+   S3_REGION=eu-central-1
+   S3_ACCESS_KEY_ID=...
+   S3_SECRET_ACCESS_KEY=...
+   S3_BUCKET=audio-k3x9q2
+   PUBLIC_BASE_URL=https://audio-k3x9q2.s3.eu-central-1.amazonaws.com
+   ```
+   then `publish ... --new-feed`. The show gets a new address, so it has to be followed again. (The other services
+   work the same way. I have only tested the publishing against Cloudflare R2.)
 ### Trying a different voice or speed without disturbing her
 Build the new version, then publish it as a separate show: `publish "book.epub" --new-feed --label v2`. She gets a
 second show ("Title (v2)") with its own address. Compare the two, then remove the old one with `unpublish`.
