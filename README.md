@@ -223,18 +223,25 @@ Adding or changing the picture re-tags every chapter (fast, no new speech) and `
 episodes, because the picture is part of the MP3 files.
 ### The link does not open on some Wi-Fi networks (Turkey)
 Symptom: the link works on mobile data but not on a home Wi-Fi. The files are fine, the network is the problem.
-Reports on the Cloudflare community forum describe Turkish internet providers blocking or throttling parts of
-Cloudflare's address ranges, sometimes only for one provider (Türk Telekom is mentioned most) and sometimes by name
-lookup (DNS). The `r2.dev` address lives on those ranges. A custom domain on Cloudflare uses the same ranges, so it
-may not help.
-1. **Find out what is blocked.** On the Mac, connected to the Wi-Fi that causes trouble, run
-   `python3 tools/check_link.py`. It tests your storage address and Cloudflare, Amazon S3, Google Cloud Storage,
-   Backblaze B2 and Bunny, and shows the step that fails.
-2. **If the name lookup is the problem** (the tool says other DNS servers work): on the iPhone, Settings, Wi-Fi, the
-   `i` next to the network, Configure DNS, Manual, and use `1.1.1.1` and `8.8.8.8`. Or change it once in the router.
-3. **If Cloudflare is blocked but another service opens:** move the files there. Only `.env` changes. For Amazon S3:
-   create a bucket in `eu-central-1`, switch off "Block all public access", add a bucket policy that allows
-   `s3:GetObject` for everyone, create an access key, and set
+**What was measured.** With a free measurement service (Globalping) I opened each address from probes inside Turkey.
+From four Türk Telekom connections, the `r2.dev` address opened on one and failed on three with a secure-connection
+error, while `www.cloudflare.com` opened on all four. So it is not all of Cloudflare, it is the `r2.dev` address.
+Backblaze B2 failed the same way on Türk Telekom. Amazon S3 (Frankfurt and Ireland), Google Cloud Storage and Bunny
+opened on all four, and on all other Turkish providers tested. Reports on the Cloudflare community forum describe the
+same: Turkish providers interfering with Cloudflare traffic, mostly Türk Telekom. A custom domain on Cloudflare uses
+the same company's network, so it may or may not help. Amazon S3 or Google Cloud Storage did.
+**To check from another country:** the measurement service can test a Turkish provider for you, so you do not need to
+be there. `python3 tools/check_link.py` tests from the computer it runs on, so it only helps when run on the Wi-Fi
+that causes trouble.
+**The fix is to move the files to Amazon S3** (or Google Cloud Storage). Only `.env` changes:
+1. In AWS, create a bucket in `eu-central-1` (Frankfurt) with a random name such as `audio-k3x9q2`. Under
+   Permissions, switch off "Block all public access", and add this bucket policy (replace the name):
+   ```
+   {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": "*",
+     "Action": "s3:GetObject", "Resource": "arn:aws:s3:::audio-k3x9q2/*"}]}
+   ```
+2. Create an access key for a user that may read and write this bucket.
+3. Set in `.env`:
    ```
    S3_ENDPOINT=https://s3.eu-central-1.amazonaws.com
    S3_REGION=eu-central-1
@@ -243,8 +250,12 @@ may not help.
    S3_BUCKET=audio-k3x9q2
    PUBLIC_BASE_URL=https://audio-k3x9q2.s3.eu-central-1.amazonaws.com
    ```
-   then `publish ... --new-feed`. The show gets a new address, so it has to be followed again. (The other services
-   work the same way. I have only tested the publishing against Cloudflare R2.)
+4. Run `publish ... --new-feed`. The show gets a new address, so it has to be followed again.
+I have not published to Amazon S3 yet. The tool's S3 code is generic, but a first run may need a small adjustment.
+**If only the name lookup is the problem** (the tool says other DNS servers work): on the iPhone, Settings, Wi-Fi, the
+`i` next to the network, Configure DNS, Manual, and use `1.1.1.1` and `8.8.8.8`.
+**Until it is fixed:** with the iPhone on mobile data (or a hotspot), follow the show and download all episodes in the
+Podcasts app. Downloaded episodes play on any Wi-Fi.
 ### Trying a different voice or speed without disturbing her
 Build the new version, then publish it as a separate show: `publish "book.epub" --new-feed --label v2`. She gets a
 second show ("Title (v2)") with its own address. Compare the two, then remove the old one with `unpublish`.
