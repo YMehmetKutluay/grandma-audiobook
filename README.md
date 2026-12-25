@@ -229,13 +229,40 @@ error, while `www.cloudflare.com` opened on all four. So it is not all of Cloudf
 Backblaze B2 failed the same way on Türk Telekom. Amazon S3 (Frankfurt and Ireland), Google Cloud Storage and Bunny
 opened on all four, and on all other Turkish providers tested. Reports on the Cloudflare community forum describe the
 same: Turkish providers interfering with Cloudflare traffic, mostly Türk Telekom. A custom domain on Cloudflare uses
-the same company's network, so it may or may not help. Amazon S3 or Google Cloud Storage did.
+the same company's network, so it may or may not help. Amazon S3 and Google Cloud Storage opened fine.
 **To check from another country:** the measurement service can test a Turkish provider for you, so you do not need to
 be there. `python3 tools/check_link.py` tests from the computer it runs on, so it only helps when run on the Wi-Fi
 that causes trouble.
-**The fix is to move the files to Amazon S3** (or Google Cloud Storage). Only `.env` changes:
-1. In AWS, create a bucket in `eu-central-1` (Frankfurt) with a random name such as `audio-k3x9q2`. Under
-   Permissions, switch off "Block all public access", and add this bucket policy (replace the name):
+**The fix is to move the files to Google Cloud Storage** (or Amazon S3, below). Only `.env` changes. Google needs no
+new account if you already have a Google one, but it needs a Cloud project with billing switched on (a card). The
+free monthly allowance is far above what one book needs. Set a budget alert anyway.
+*I have not published to Google Cloud Storage or Amazon S3 yet. The tool's storage code is generic, but a first run
+may need a small adjustment. Google's own listing example uses the older call, and this tool needs listing to delete
+outdated files.*
+#### Google Cloud Storage
+The menus may have moved since this was written.
+1. In console.cloud.google.com, create a project (for example `grandma-audiobook`) and enable billing for it.
+2. **Cloud Storage, Create bucket.** Use a random name such as `audio-k3x9q2`, the region `europe-west3` (Frankfurt),
+   storage class Standard, and uniform access control. Leave "Enforce public access prevention" off.
+3. Open the bucket's **Permissions** tab, choose **Grant access**, enter `allUsers` as the principal and give it the
+   role **Storage Object Viewer**. This makes the files readable for anyone who has the link.
+4. **IAM and admin, Service accounts:** create one named `uploader`. Back in the bucket's **Permissions** tab, grant
+   that service account the role **Storage Object Admin**. The tool needs it to upload, list and delete files.
+5. **Cloud Storage, Settings, Interoperability:** create a key for the `uploader` service account. Copy the access key
+   and the secret (shown only once).
+6. Put these in `.env`:
+   ```
+   S3_ENDPOINT=https://storage.googleapis.com
+   S3_REGION=auto
+   S3_ACCESS_KEY_ID=...
+   S3_SECRET_ACCESS_KEY=...
+   S3_BUCKET=audio-k3x9q2
+   PUBLIC_BASE_URL=https://storage.googleapis.com/audio-k3x9q2
+   ```
+7. Run `publish ... --new-feed`. The show gets a new address, so it has to be followed again.
+#### Amazon S3 (alternative)
+1. In AWS, create a bucket in `eu-central-1` (Frankfurt) with a random name. Under Permissions, switch off "Block all
+   public access", and add this bucket policy (replace the name):
    ```
    {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": "*",
      "Action": "s3:GetObject", "Resource": "arn:aws:s3:::audio-k3x9q2/*"}]}
@@ -250,8 +277,7 @@ that causes trouble.
    S3_BUCKET=audio-k3x9q2
    PUBLIC_BASE_URL=https://audio-k3x9q2.s3.eu-central-1.amazonaws.com
    ```
-4. Run `publish ... --new-feed`. The show gets a new address, so it has to be followed again.
-I have not published to Amazon S3 yet. The tool's S3 code is generic, but a first run may need a small adjustment.
+4. Run `publish ... --new-feed`.
 **If only the name lookup is the problem** (the tool says other DNS servers work): on the iPhone, Settings, Wi-Fi, the
 `i` next to the network, Configure DNS, Manual, and use `1.1.1.1` and `8.8.8.8`.
 **Until it is fixed:** with the iPhone on mobile data (or a hotspot), follow the show and download all episodes in the
