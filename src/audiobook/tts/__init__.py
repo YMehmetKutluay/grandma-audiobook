@@ -10,12 +10,6 @@ from .base import TTSProvider, Voice
 __all__ = ["TTSProvider", "Voice", "create_provider", "synthesize_with_retry", "PROVIDERS"]
 
 
-def _azure() -> TTSProvider:
-    from .azure import AzureProvider
-
-    return AzureProvider()
-
-
 def _xtts() -> TTSProvider:
     from .xtts import XttsProvider
 
@@ -29,7 +23,7 @@ def _fake() -> TTSProvider:
 
 
 # Register new providers here.
-PROVIDERS: dict[str, Callable[[], TTSProvider]] = {"azure": _azure, "xtts": _xtts, "fake": _fake}
+PROVIDERS: dict[str, Callable[[], TTSProvider]] = {"xtts": _xtts, "fake": _fake}
 
 
 def create_provider(name: str) -> TTSProvider:

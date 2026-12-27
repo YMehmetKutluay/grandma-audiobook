@@ -80,15 +80,15 @@ for a in "$@"; do
   fi
 done
 
-# The key file is only needed when talking to the voice service.
+# The .env file holds the storage settings. Only publishing needs it.
 env_args=()
 if [ -f .env ]; then
   env_args=(--env-file .env)
 else
   case "${args[0]}" in
-    build|preview|voices|publish|unpublish)
-      if ! printf '%s\n' "${args[@]}" | grep -q -e '--provider' -e '--dry-run'; then
-        echo "Missing .env file with your Azure key. Run: cp .env.example .env  and fill it in (see README)." >&2
+    publish|unpublish)
+      if ! printf '%s\n' "${args[@]}" | grep -q -e '--dry-run'; then
+        echo "Missing .env file with your storage settings. Run: cp .env.example .env  and fill it in (see README)." >&2
         pause_if_double_clicked ""
         exit 1
       fi

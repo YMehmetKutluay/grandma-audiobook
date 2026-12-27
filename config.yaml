@@ -2,12 +2,15 @@
 # so you don't need to type options on the command line.
 # Command-line options (for example --rate 0.8) still win over this file for that one run.
 #
-# Changing the voice, speed or pauses regenerates the audio, which uses Azure characters again.
-# Test changes with:  ./audiobook.command preview "book.epub" --chapter 3
+# Changing the voice or speed regenerates the audio, which takes hours for a whole book.
+# Changing a pause only reassembles audio that is already stored.
+# Test changes with:  ./xtts-test.command mom --quick   (mom = the name of your recording)
 
 # ---------------------------------------------------------------- Voice
-# Run ./audiobook.command voices to see all Turkish voices. tr-TR-EmelNeural is female, tr-TR-AhmetNeural is male.
-voice: tr-TR-EmelNeural
+# The voice is cloned from a recording: "voice: mom" uses the file voices/mom.wav (see the README).
+# Run ./audiobook.command voices to list the recordings the voice server knows (./xtts.command must be running).
+provider: xtts
+voice: baba1
 
 # Speaking speed. 1.0 is normal. Between 0.5 and 2.0.  0.9 or 0.85 is calmer and easier to follow.
 rate: 1.0
@@ -25,7 +28,7 @@ pause_sentence: 0.5
 
 # ---------------------------------------------------------------- Spoken verb forms (cloned XTTS voice only)
 # Spoken Turkish softens the last verb of a sentence: it is written "olacak" but said "olucak".
-# With these on, the text sent to the voice is respelled that way. The book text is not changed, and the Azure voices ignore these.
+# With these on, the text sent to the voice is respelled that way. The book text is not changed.
 # Future tense: olacak -> olucak, gelecek -> gelicek, yapacağım -> yapıcam
 soften_future_verbs: true
 # Present tense, the dropped r: geliyor -> geliyo, geliyorum -> geliyom. Off until the narrator confirms she says it this way.
@@ -46,10 +49,8 @@ bitrate: 64k
 min_chapter_chars: 1200
 # PDFs without detectable chapters are cut into parts of about this many characters.
 pdf_part_chars: 30000
-# Largest piece of text sent to the voice service in one request.
+# Largest piece of text sent to the voice in one request. XTTS itself limits this to 220.
 max_chunk_chars: 2000
-# Slow down requests if Azure's free tier complains about rate limits. Example: requests_per_minute: 15
-requests_per_minute:
 
 # ---------------------------------------------------------------- Pronunciation fixes
 # Words the voice reads wrongly:  word: how it should sound   (not case sensitive, whole words only)

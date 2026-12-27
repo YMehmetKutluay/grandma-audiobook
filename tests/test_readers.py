@@ -135,3 +135,14 @@ def test_edited_text_files_are_kept(sample_epub, tmp_path):
 
     refreshed = load_book(sample_epub, SETTINGS, text_dir, refresh=True)
     assert refreshed.chapters[0].title == "Başlangıç"
+
+
+def test_a_space_before_the_title_hash_keeps_the_title(sample_epub, tmp_path):
+    text_dir = tmp_path / "text"
+    first_run = load_book(sample_epub, SETTINGS, text_dir)
+    title = first_run.chapters[0].title
+    chapter_file = text_dir / "001.txt"
+    chapter_file.write_text(" " + chapter_file.read_text(encoding="utf-8"), encoding="utf-8")
+    assert load_book(sample_epub, SETTINGS, text_dir).chapters[0].title == title
+    chapter_file.write_text("\ufeff" + chapter_file.read_text(encoding="utf-8").lstrip(), encoding="utf-8")
+    assert load_book(sample_epub, SETTINGS, text_dir).chapters[0].title == title

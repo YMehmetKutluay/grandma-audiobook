@@ -1,4 +1,4 @@
-"""Storage for the published files. Works with any S3-compatible service (Cloudflare R2, Backblaze B2, MinIO, AWS S3)."""
+"""Storage for the published files. Works with any S3-compatible service (Google Cloud Storage, Amazon S3, MinIO, ...)."""
 
 from __future__ import annotations
 
@@ -35,17 +35,17 @@ class S3Config:
     secret_access_key: str
     bucket: str
     public_base_url: str
-    region: str = "auto"  # Cloudflare R2 uses "auto"
+    region: str = "auto"  # Google Cloud Storage uses "auto"; Amazon S3 needs the bucket's region, e.g. eu-central-1
 
     @classmethod
     def from_env(cls, environ: dict[str, str] | None = None) -> "S3Config":
         env = os.environ if environ is None else environ
         required = {
-            "S3_ENDPOINT": "the storage service address, e.g. https://<account-id>.r2.cloudflarestorage.com",
+            "S3_ENDPOINT": "the storage service address, e.g. https://storage.googleapis.com",
             "S3_ACCESS_KEY_ID": "the access key ID",
             "S3_SECRET_ACCESS_KEY": "the secret access key",
             "S3_BUCKET": "the bucket name",
-            "PUBLIC_BASE_URL": "the public address of the bucket, e.g. https://pub-xxxx.r2.dev",
+            "PUBLIC_BASE_URL": "the public address of the bucket, e.g. https://storage.googleapis.com/<bucket>",
         }
         missing = [name for name in required if not env.get(name, "").strip()]
         if missing:
@@ -53,7 +53,7 @@ class S3Config:
             raise ConfigError(f"Missing storage settings in .env:\n{lines}\nSee the README section 'Publishing as a podcast'.")
         base = env["PUBLIC_BASE_URL"].strip().rstrip("/")
         if not base.startswith(("https://", "http://")):
-            raise ConfigError("PUBLIC_BASE_URL must start with https:// (for example https://pub-xxxx.r2.dev).")
+            raise ConfigError("PUBLIC_BASE_URL must start with https:// (for example https://storage.googleapis.com/<bucket>).")
         endpoint = env["S3_ENDPOINT"].strip().rstrip("/")
         if not endpoint.startswith(("https://", "http://")):
             raise ConfigError("S3_ENDPOINT must start with https:// (see .env.example).")

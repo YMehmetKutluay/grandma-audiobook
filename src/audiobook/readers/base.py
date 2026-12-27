@@ -34,6 +34,7 @@ def _write_chapter(path: Path, chapter: Chapter) -> None:
 def _parse_chapter(path: Path, index: int) -> Chapter:
     raw = path.read_text(encoding="utf-8")
     first, _, rest = raw.partition("\n")
+    first = first.strip().lstrip("\ufeff").strip()  # a stray space or byte-order mark before the "#" must not lose the title
     if first.startswith("#"):
         title = first[1:].strip()
         body = rest

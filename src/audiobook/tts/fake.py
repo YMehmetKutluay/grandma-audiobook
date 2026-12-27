@@ -44,5 +44,5 @@ class FakeProvider:
             wav.writeframes(b"".join(struct.pack("<h", s) for s in samples))
         return buffer.getvalue()
 
-    def list_voices(self, locale: str = "tr-TR") -> list[Voice]:
-        return [Voice("fake-voice", locale, "", "Silent test voice")]
+    def list_voices(self) -> list[Voice]:
+        return [Voice("fake-voice", "Silent test voice")]
