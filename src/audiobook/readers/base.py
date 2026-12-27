@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..config import Settings
+from ..cover import load_cover
 from ..errors import BookReadError, UnsupportedFormatError
 from ..model import Book, Chapter
 from .epub import read_epub
@@ -49,6 +50,7 @@ def load_book(path: Path, settings: Settings, text_dir: Path, refresh: bool = Fa
     Pass refresh=True to overwrite them with a new extraction.
     """
     book = read_book(path, settings)
+    book.cover = load_cover(path) or book.cover  # a picture next to the book wins over the one inside it
     text_dir.mkdir(parents=True, exist_ok=True)
     for chapter in book.chapters:
         target = _chapter_file(text_dir, chapter.index)
