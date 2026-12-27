@@ -4,7 +4,7 @@
 #
 # Changing the voice or speed regenerates the audio, which takes hours for a whole book.
 # Changing a pause only reassembles audio that is already stored.
-# Test changes with:  ./xtts-test.command anne1 --quick
+# Test changes with:  ./xtts-test.command mom --quick   (mom = the name of your recording)
 
 # ---------------------------------------------------------------- Voice
 # The voice is cloned from a recording: "voice: mom" uses the file voices/mom.wav (see the README).

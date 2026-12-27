@@ -1,46 +1,96 @@
 # Turkish audiobook generator
 
 Turns a Turkish **EPUB** or text-based **PDF** into a folder of MP3 files, one per chapter, read in a **cloned voice**:
-a recording of about a minute of someone's voice is enough. The voice engine (XTTS v2) runs on your own Mac, so the
-recording never leaves it. The rest runs in Docker. You can then publish the book as a private podcast that opens in
-Apple Podcasts on an iPhone.
+a recording of about a minute of a person's voice is enough. Optionally it publishes the book as a **private podcast**
+that opens in Apple Podcasts on an iPhone, so a listener who is not comfortable with files can still follow along.
 
-Output files are named like `03 - Bölüm başlığı.mp3`, tagged with title, book, author, track number and cover,
-and have even loudness. A short spoken introduction (book title and author) starts the first file, and each
-chapter begins by announcing its title.
+It was built so a grandmother with poor eyesight could listen to a Turkish novel in her daughter's voice. Everything
+runs on your own Mac: the voice engine ([XTTS v2](https://huggingface.co/coqui/XTTS-v2)), the text processing (in
+Docker), and the recordings, which never leave your computer. Only the finished audio goes to the storage you choose,
+and only if you publish.
+
+- Output files are named like `03 - Bölüm başlığı.mp3`, tagged with title, book, author, track number and cover, with
+  even loudness. A short spoken introduction starts the first file, and each chapter begins with its title.
+- The text processing is made for **Turkish**: numbers, dates, abbreviations, acronyms and the spoken form of verbs.
+  Other languages would need changes (see [Limits](#limits)).
+
+**Contents:** [Please read first](#please-read-first) · [What you need](#what-you-need) ·
+[Quick start](#quick-start-your-first-book) · [Another book or voice](#another-book-or-another-voice) ·
+[Everyday use](#everyday-use) · [Settings](#settings-configyaml) · [Cover photo](#a-cover-photo) ·
+[Publishing](#publishing-as-a-podcast-for-apple-podcasts-on-the-iphone) · [Troubleshooting](#troubleshooting) ·
+[How it works](#how-it-works) · [Development](#development) · [Limits](#limits)
+
+## Please read first
+
+- **Consent.** Only clone a voice with the permission of the person it belongs to. The recording stays in `voices/`,
+  which git ignores. Do not publish it.
+- **Copyright.** Use books you may legally convert, for personal or family listening. The tool rejects copy-protected
+  books and does not remove protection. A published podcast is private only in the sense that its address is secret:
+  anyone who has the link can listen, so do not share it or post it.
+- **License.** XTTS v2 is released under the Coqui Public Model License, which allows **personal, non-commercial use
+  only**. `tools/setup_xtts.sh` asks you to accept it.
+- **Your own files.** The books, recordings, `.env` and everything in `output/` are ignored by git on purpose. Check
+  `git status` before you commit, and never commit `.env`.
 
 ## What you need
 
-1. A **Mac with Apple silicon** and **Docker**.
-2. A **DRM-free** book file (`.epub` preferred, or a text-based `.pdf`). Copy-protected files are rejected,
-   and this tool does not remove protection. Scanned PDFs (pictures of pages) are rejected too, because they need OCR.
-3. A **recording of the voice** you want (about a minute, see step 3 below).
-4. Only for the podcast: a **Google Cloud Storage** bucket (or another S3-compatible storage), see
-   [Publishing as a podcast](#publishing-as-a-podcast-for-apple-podcasts-on-the-iphone).
+1. A **Mac with Apple silicon** and **Docker**. The voice setup script is written for Apple silicon.
+2. Memory and disk: about **10 GB of free disk** for the voice engine and model, and **8 GB of memory or more**. It
+   ran on an 8 GB MacBook, but it swapped a lot, so close heavy apps while it works.
+3. A **DRM-free book**: `.epub` preferred, or a text-based `.pdf`. Scanned PDFs (pictures of pages) are rejected,
+   because they need OCR.
+4. A **recording of the voice** (about a minute, see the quick start).
+5. Only for the podcast: an account with an S3-compatible storage. [Google Cloud Storage](#one-time-setup-google-cloud-storage)
+   is described and tested here. It needs a card for billing, but one book costs cents at most.
 
-## One-time setup
+## Quick start: your first book
 
-1. **Build the image:** `docker build -t audiobook .` (`./audiobook.command` also does it the first time).
+1. **Build the image:** `docker build -t audiobook .`
 2. **Install the voice engine:** `tools/setup_xtts.sh`. It downloads about 1 GB, plus a model of about 3.5 GB on
-   first use, and asks you to accept the model license: XTTS v2 is for personal, non-commercial use only. To remove
-   it all again, delete the `.venv-xtts` folder and `~/.cache/huggingface/hub/models--tts-hub--XTTS-v2`.
-3. **Record the voice.** The person records the text in [docs/voice-sample.md](docs/voice-sample.md) with a phone.
-   A Turkish handout for them is in `docs/voice-sample-tr.pdf`. Save the file in `voices/`, for example
-   `voices/mom.m4a` (any common audio format works), and set `voice: mom` in `config.yaml`.
-4. **Try the voice** on the first chapter of the book (see "Trying a voice", below).
+   first use. To remove it all again, delete `.venv-xtts` and `~/.cache/huggingface/hub/models--tts-hub--XTTS-v2`.
+3. **Record the voice.** The person reads the text in [docs/voice-sample.md](docs/voice-sample.md) with a phone, in a
+   quiet room. A Turkish handout for them is in `docs/voice-sample-tr.pdf`. Save the file in `voices/` under a short
+   name made of letters, digits, `-` and `_`, for example `voices/mom.m4a`. Any common audio format works.
+4. **Put the book in `books/`** and set the voice in `config.yaml`: `voice: mom`.
+5. **Try the voice.** `./xtts-test.command mom --quick` prepares the recording (it creates `voices/mom.wav`, a clean
+   clip of up to 28 seconds, which the build needs), starts the voice server, renders the first 3 paragraphs of
+   chapter 3 in about 3 minutes, and stops the server. Listen to the result in `output/xtts-test/mom/`.
+   `./xtts-test.command mom` without `--quick` renders the whole chapter (about 50 minutes). Chapter 3 is the first
+   real chapter of the Huxley book the project was built on. For your book, change `CHAPTER` at the top of
+   `xtts-test.command`. `./audiobook.command chapters your-book.epub` lists the chapters.
+6. **Start the voice server** and leave its window open: `./xtts.command` (wait for `Listening on ...`).
+7. **Convert the book** in a second window, keeping the Mac plugged in:
+   `caffeinate -i ./audiobook.command build "your-book.epub"`. Allow roughly **1.5 to 2 times the length of the
+   audio**. A book of 7 hours 44 minutes took about 13 hours. The MP3 files appear in `output/<book>/mp3/`.
+8. **Optional: publish** as a podcast, see below.
+
+## Another book or another voice
+
+Everything a run needs is in `books/` (the book), `voices/` (the recordings) and `config.yaml` (the settings). Each
+book gets its own folder in `output/`, so books never mix.
+
+**A new book**
+1. Copy it into `books/`. Optionally add a cover photo next to it ([details](#a-cover-photo)).
+2. `./audiobook.command chapters "new.epub"` lists the chapters and writes the editable text to
+   `output/<book>/text/`. Check it and fix mistakes ([Fixing the text](#fixing-the-text-important-for-pdfs)).
+3. Add pronunciations for names the voice reads wrongly to `config.yaml`.
+4. Start `./xtts.command`, then `./audiobook.command build "new.epub"`.
+5. `publish` creates a new show for this book on its own.
+
+**A new voice**
+1. Record it, save it in `voices/` under a new name, run `./xtts-test.command newname --quick` once to prepare it and
+   to listen, then use it: `voice: newname` in `config.yaml`, or `--voice newname` for one run.
+2. To keep the finished books of different voices apart, build into one folder per voice, for example
+   `./audiobook.command build "book.epub" --voice newname -o /output/newname`. Use the same `-o` for `publish`.
+   Speech that was already rendered is reused only for the same voice, speed and text.
+
+Recordings are identified by name **and** by their content. If you record again under the same name, the tool treats
+it as a new voice and renders everything again.
 
 ## Everyday use
 
-Put the book in the `books/` folder. All results go to `output/<book name>/`.
-
-**Start the voice server first** and leave its window open. Rendering needs it:
-```
-./xtts.command
-```
-Wait for the line `Listening on http://127.0.0.1:8020`. The model uses about 2 GB of memory.
-
-Use the helper script `audiobook.command` instead of typing Docker commands. It builds the image the first time,
-loads `.env` when it is there, mounts the folders and passes everything else to the tool:
+Use the helper script `audiobook.command` instead of typing Docker commands. It builds the image the first time, loads
+`.env` when it is there, mounts the folders and passes everything else to the tool. Start `./xtts.command` first:
 ```
 ./audiobook.command                         # pick a book from books/ and convert it (double-clicking in Finder works too)
 ./audiobook.command kitap.epub              # same as: build kitap.epub
@@ -54,28 +104,14 @@ File names in `books/` can be given without the folder.
 |---|---|
 | See the detected chapters | `audiobook chapters /books/kitap.epub` |
 | See characters and approximate length | `audiobook estimate /books/kitap.epub` |
-| List the voice recordings | `audiobook voices` |
+| List the voice recordings the server knows | `audiobook voices` |
 | Hear a 3-paragraph sample | `audiobook preview /books/kitap.epub --chapter 1` |
 | Convert the whole book | `audiobook build /books/kitap.epub` |
 
 The files to send are in **`output/<book name>/mp3/`**.
 
-**How long it takes.** XTTS runs about 1.5 to 2 times slower than playback. A whole book of 7 hours 44 minutes of
-audio took about 13 hours on a MacBook. Keep the Mac plugged in and put it on a long job overnight
-(`caffeinate -i ./audiobook.command build ...` keeps it awake), and close heavy apps: the Mac runs short of memory
-quickly.
-
-### Trying a voice
-`xtts-test.command` prepares a recording, starts the voice server, renders, and stops the server again:
-```
-./xtts-test.command mom --quick   # the first 3 paragraphs of chapter 3, about 3 minutes
-./xtts-test.command mom           # the whole of chapter 3, about 50 minutes
-./xtts-test.command               # uses the newest recording in voices/
-```
-It prepares `voices/mom.wav` (a clean clip of up to 28 seconds) from the original recording. Results go to
-`output/xtts-test/mom/`, one folder per voice, so you can compare recordings. Chapter 3 is the first real chapter of
-the Huxley book. To test another chapter, change `CHAPTER` at the top of `xtts-test.command`.
-If you record again under the same name, the tool treats it as a new voice and does not reuse old audio.
+**Time and memory.** XTTS runs about 1.5 to 2 times slower than playback on a MacBook. Start long jobs in the evening,
+keep the Mac plugged in, and use `caffeinate -i` so it does not sleep. The voice server uses about 2 GB of memory.
 
 ### Options for `build`
 You normally set speed and pauses in `config.yaml`. These options do the same for a single run and override the file:
@@ -88,6 +124,7 @@ You normally set speed and pauses in `config.yaml`. These options do the same fo
 | `--no-intro` | No spoken title and author at the start |
 | `--max-part-minutes 30` | Split chapters longer than 30 minutes into parts, such as `03 - Title (1 of 2).mp3`. By default every chapter is one file. |
 | `--refresh-text` | Throw away your manual text edits and extract the book again |
+| `-o /output/name` | Write to `output/name/<book>/` instead of `output/<book>/` |
 
 You can change the part length later: run `build` again with `--max-part-minutes 30` (or without it to go back to one
 file per chapter). Already generated speech is reused, so this costs no new speech and the old files are replaced.
@@ -105,6 +142,7 @@ announced. The rest is the text, with blank lines between paragraphs.
 
 Open these files, fix extraction mistakes (stray headers, wrong chapter titles, broken words), save, and run `build`
 again. **Only the changed chapters are regenerated.** Your edits are kept until you use `--refresh-text`.
+Adding a comma where a reader would pause makes the voice pause there too.
 
 ## Settings: `config.yaml`
 
@@ -130,7 +168,8 @@ Options typed on the command line override `config.yaml` for that run only. An i
 `rate: fast`) stops with a message naming the setting.
 
 If you change the voice or the speed after chapters are built, those chapters are rendered again, which takes hours
-for a whole book. A changed pause only reassembles audio that is already stored, so it is quick.
+for a whole book. A changed pause only reassembles audio that is already stored, so it is quick. To compare speeds
+first, render a few paragraphs with `./audiobook.command preview "book.epub" --chapter 3 --rate 0.9 -o /output/speed-test`.
 
 **Spoken forms.** Spoken Turkish softens the last verb of a sentence ("olacak" is said "olucak"). The two `soften_`
 settings respell those verbs in the text sent to the voice. The book text and the editable text files are not changed.
@@ -148,11 +187,11 @@ A `config.yaml` or `config.toml` placed next to a book in `books/` is only used 
 
 ## A cover photo
 
-Put a picture next to the book, in the `books/` folder, named like the book (`Aldous Huxley - Cesur Yeni Dünya.jpg`)
-or simply `cover.jpg` (`.jpeg` and `.png` work too). It replaces the cover inside the EPUB, if there is one. The
-tool crops it to a centered square, sizes it to 2000 x 2000 pixels (Apple Podcasts asks for 1400 to 3000) and turns
-iPhone photos the right way up. It becomes the picture of the show and of every episode in the Podcasts app, and it
-is stored inside each MP3 (lock screen and car displays). The `books/` folder is not committed to git.
+Put a picture next to the book, in the `books/` folder, named like the book (`kitap.jpg` for `kitap.epub`) or simply
+`cover.jpg` (`.jpeg` and `.png` work too). It replaces the cover inside the EPUB, if there is one. The tool crops it to
+a centered square, sizes it to 2000 x 2000 pixels (Apple Podcasts asks for 1400 to 3000) and turns iPhone photos the
+right way up. It becomes the picture of the show and of every episode in the Podcasts app, and it is stored inside each
+MP3 (lock screen and car displays).
 
 For a person with poor eyesight, pick a photo with one clear subject and strong contrast. Send a square photo if you
 can: otherwise the middle square is used and the edges are cut off. Adding or changing the picture re-tags every
@@ -169,9 +208,10 @@ The files go to an S3-compatible storage. Google Cloud Storage is the tested cho
 ### One-time setup (Google Cloud Storage)
 It needs a Google account and a Cloud project with billing switched on (a card). The free monthly allowance is far
 above what one book needs. Set a budget alert anyway. The menus may have moved since this was written.
-1. In console.cloud.google.com, create a project (for example `grandma-audiobook`) and enable billing for it.
-2. **Cloud Storage, Create bucket.** Use a random name such as `audio-k3x9q2`, the region `europe-west3` (Frankfurt),
-   storage class Standard, and uniform access control. Leave "Enforce public access prevention" off.
+1. In console.cloud.google.com, create a project and enable billing for it.
+2. **Cloud Storage, Create bucket.** Use a unique name of your own (this README calls it `my-audiobook-bucket`), the
+   region `europe-west3` (Frankfurt), storage class Standard, and uniform access control. Leave "Enforce public access
+   prevention" off.
 3. Open the bucket's **Permissions** tab, choose **Grant access**, enter `allUsers` as the principal and give it the
    role **Storage Object Viewer**. This makes the files readable for anyone who has the link.
 4. **IAM and admin, Service accounts:** create one named `uploader`. Back in the bucket's **Permissions** tab, grant
@@ -184,24 +224,24 @@ above what one book needs. Set a budget alert anyway. The menus may have moved s
    S3_REGION=auto
    S3_ACCESS_KEY_ID=...
    S3_SECRET_ACCESS_KEY=...
-   S3_BUCKET=audio-k3x9q2
-   PUBLIC_BASE_URL=https://storage.googleapis.com/audio-k3x9q2
+   S3_BUCKET=my-audiobook-bucket
+   PUBLIC_BASE_URL=https://storage.googleapis.com/my-audiobook-bucket
    ```
 
 **Amazon S3 instead:** create a bucket in `eu-central-1`, switch off "Block all public access" and add a bucket policy
 that allows `s3:GetObject` for everyone:
 ```
 {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": "*",
-  "Action": "s3:GetObject", "Resource": "arn:aws:s3:::audio-k3x9q2/*"}]}
+  "Action": "s3:GetObject", "Resource": "arn:aws:s3:::my-audiobook-bucket/*"}]}
 ```
 Create an access key for a user that may read and write the bucket. In `.env` use
 `S3_ENDPOINT=https://s3.eu-central-1.amazonaws.com`, `S3_REGION=eu-central-1` and
-`PUBLIC_BASE_URL=https://audio-k3x9q2.s3.eu-central-1.amazonaws.com`. This has not been tried with the tool.
+`PUBLIC_BASE_URL=https://my-audiobook-bucket.s3.eu-central-1.amazonaws.com`. This has not been tried with the tool.
 
 ### Publishing a book
 Build the book first, then:
 ```
-./audiobook.command publish "Aldous Huxley - Cesur Yeni Dünya.epub"
+./audiobook.command publish "kitap.epub"
 ```
 It uploads the finished MP3s and the cover, then prints two addresses:
 - **Link to send.** A page with one big button that opens the show in Apple Podcasts. Open it in Safari on the iPhone.
@@ -217,7 +257,7 @@ Notes:
 - `publish --dry-run` writes the feed to `output/<book>/podcast/` without uploading. It needs no storage settings.
 - Podcasts keep their own listening position. If you replace the audio of a chapter she has started, she starts that
   chapter again.
-- To publish a book somewhere else than the folder `output/`, give the same `-o` folder to `build` and `publish`.
+- If you built with `-o`, give `publish` the same `-o`.
 
 ### Trying a different voice or speed without disturbing her
 Build the new version, then publish it as a separate show: `publish "book.epub" --new-feed --label v2`. She gets a
@@ -232,7 +272,7 @@ every show of that book. Your local MP3 files are never touched.
 Symptom: the link works on mobile data but not on a home Wi-Fi. The files are fine, the network is the problem.
 Cloudflare's free `r2.dev` address failed on three of four Türk Telekom connections when it was tested with probes
 inside Turkey (the free Globalping service, globalping.io). Google Cloud Storage and Amazon S3 opened on all of them.
-That is why this tool uses Google. You can test another address from abroad the same way. If only the name lookup is
+That is why this project uses Google. You can test another address from abroad the same way. If only the name lookup is
 the problem, set the DNS of the iPhone's Wi-Fi to `1.1.1.1` and `8.8.8.8` (Settings, Wi-Fi, the `i`, Configure DNS,
 Manual). Until the link is fixed, an iPhone on mobile data can follow the show and download every episode. Downloaded
 episodes play on any Wi-Fi.
@@ -243,6 +283,19 @@ The MP3 files in `output/<book>/mp3/` are standard files with chapter numbers in
 order in the Files app and in most audio apps. Per-chapter files stay small (about 0.5 MB per minute at the default
 quality). Sending them yourself (cloud folder, AirDrop, messaging) works, but the iPhone will not remember a listening
 position across separate files. The podcast route above does.
+
+## Troubleshooting
+
+| Message or symptom | What to do |
+|---|---|
+| `Cannot reach the voice server` | Start `./xtts.command` and wait for `Listening`. If it is running, check that Docker Desktop is up. |
+| `No voice recording named '...'` | The build needs `voices/<name>.wav`. Run `./xtts-test.command <name> --quick` once to create it from your recording, and check `voice:` in `config.yaml`. |
+| `This book is already being converted` | Another build of the same book is running (look for another Terminal window or `docker ps`). Wait for it, or stop it. |
+| `Missing .env file with your storage settings` | Only `publish` needs `.env`. Copy `.env.example` to `.env` and fill it in. |
+| The Mac gets slow, the build crawls | Close other apps (especially browsers). XTTS needs about 2 GB and the Mac may swap. |
+| A word is mispronounced or a syllable is missing | It is random, the same sentence can come out differently next time. For a name or a word that is always wrong, add it under `pronunciations:` in `config.yaml`. |
+| The chapter is called `Bölüm 3` | The first line of its text file lost the `# Title` heading. Put `# Title` back. |
+| The podcast link does not open on one Wi-Fi | See the note on Turkey above. |
 
 ## How it works
 
@@ -259,8 +312,18 @@ output/<book>/
 ├── state.json, publish.json, build.log
 ```
 
-## Adding another voice provider
+Where things are:
+```
+src/audiobook/       the tool: readers/ (EPUB, PDF), text/ (cleaning, Turkish rules), tts/ (voice providers),
+                     publish/ (podcast feed and storage), pipeline.py, cli.py
+tools/               xtts_server.py (the voice server), setup_xtts.sh, prepare_voice.py, render_pdf.py
+docs/                the recording text and handouts (Markdown source and PDF)
+tests/               the test suite
+audiobook.command    runs the tool in Docker       xtts.command        starts the voice server
+xtts-test.command    tries a recording             config.yaml         your settings
+```
 
+### Adding another voice provider
 Implement the `TTSProvider` protocol in `src/audiobook/tts/base.py` in a new file under `src/audiobook/tts/`, then
 register it in `PROVIDERS` in `src/audiobook/tts/__init__.py`. Nothing else changes.
 
@@ -276,10 +339,16 @@ To try the whole pipeline without the voice server, use the fake provider. It pr
 
 ## Limits
 
+- Turkish only. The text rules (numbers, dates, abbreviations, acronyms, spoken verb forms) and the voice request are
+  written for Turkish. Another language needs changes in `src/audiobook/text/` and in the language sent to the voice
+  server (`src/audiobook/tts/xtts.py`).
 - No DRM removal. No OCR for scanned PDFs.
 - A cloned voice is random: the same sentence comes out slightly different each time, and now and then a word is
   mispronounced or loses a syllable. There is no automatic check for this yet.
+- The voice does not know where a human reader would pause between words without a comma. Adding commas to the
+  editable text is the workaround.
 - Pronunciation of foreign names and unusual words can need entries in the `pronunciations:` section of `config.yaml`.
 - PDF chapter detection is heuristic. Check it with `chapters` and edit the files in `text/`.
 - Numbers written like `5. Sonra` at the start of a sentence are read as cardinal numbers; `3. kat` (followed by a
   lowercase word) is read as an ordinal ("üçüncü kat").
+- Apple silicon Macs only, as the voice setup is written.
