@@ -7,7 +7,7 @@
 # Test changes with:  ./xtts-test.command anne1 --quick
 
 # ---------------------------------------------------------------- Voice
-# The voice is cloned from a recording. "anne1" means the recording voices/anne1.wav (see the README).
+# The voice is cloned from a recording: "voice: mom" uses the file voices/mom.wav (see the README).
 # Run ./audiobook.command voices to list the recordings the voice server knows (./xtts.command must be running).
 provider: xtts
 voice: anne1
