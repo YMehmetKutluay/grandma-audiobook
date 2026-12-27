@@ -13,7 +13,7 @@ from audiobook.publish.publisher import PublishError, publish, unpublish
 from audiobook.publish.storage import MemoryStorage, S3Config
 from test_pipeline import make_book, make_pipeline
 
-BASE = "https://pub-test.r2.dev"
+BASE = "https://files.example.com"
 JPEG = b"\xff\xd8\xff\xe0" + b"fake jpeg bytes" * 20
 NS = {"itunes": ITUNES_NS}
 
@@ -67,7 +67,7 @@ def test_feed_without_cover_has_no_image():
 def test_page_has_big_button_and_fallback_address():
     show = Show("Cesur Yeni Dünya", "Aldous Huxley", "D", f"{BASE}/x/feed.xml", f"{BASE}/x/index.html")
     html = build_page(show).decode("utf-8")
-    assert 'href="podcast://pub-test.r2.dev/x/feed.xml"' in html
+    assert 'href="podcast://files.example.com/x/feed.xml"' in html
     assert f"{BASE}/x/feed.xml" in html and "Follow a Show by URL" in html and "noindex" in html
     assert podcast_scheme_url("https://a.b/c.xml") == "podcast://a.b/c.xml"
 
@@ -212,17 +212,17 @@ def test_s3_config_reports_every_missing_setting():
 
 def test_s3_config_cleans_values():
     env = {
-        "S3_ENDPOINT": " https://acc.r2.cloudflarestorage.com/ ",
+        "S3_ENDPOINT": " https://storage.googleapis.com/ ",
         "S3_ACCESS_KEY_ID": "id",
         "S3_SECRET_ACCESS_KEY": "secret",
         "S3_BUCKET": "bucket",
-        "PUBLIC_BASE_URL": "https://pub-x.r2.dev/",
+        "PUBLIC_BASE_URL": "https://storage.googleapis.com/bucket-x/",
     }
     config = S3Config.from_env(env)
-    assert config.public_base_url == "https://pub-x.r2.dev" and config.endpoint == "https://acc.r2.cloudflarestorage.com"
+    assert config.public_base_url == "https://storage.googleapis.com/bucket-x" and config.endpoint == "https://storage.googleapis.com"
     assert config.region == "auto"
     with pytest.raises(ConfigError, match="https://"):
-        S3Config.from_env({**env, "PUBLIC_BASE_URL": "pub-x.r2.dev"})
+        S3Config.from_env({**env, "PUBLIC_BASE_URL": "storage.googleapis.com/bucket-x"})
 
 
 # --- command line wiring -------------------------------------------------------------------------------------
