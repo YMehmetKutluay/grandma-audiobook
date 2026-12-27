@@ -74,5 +74,5 @@ class XttsProvider:
             raise TTSError(f"The voice server failed: {detail or response.status_code}")
         raise TTSError(f"The voice server refused the request (HTTP {response.status_code}): {detail}")
 
-    def list_voices(self, locale: str = "tr-TR") -> list[Voice]:
-        return [Voice(name, "tr-TR", "", f"your recording voices/{name}.wav") for name in sorted(self._available())]
+    def list_voices(self) -> list[Voice]:
+        return [Voice(name, f"your recording voices/{name}.wav") for name in sorted(self._available())]

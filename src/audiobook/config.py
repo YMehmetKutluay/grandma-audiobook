@@ -17,8 +17,8 @@ _NON_SETTING_KEYS = {"pronunciations"}
 
 @dataclass(frozen=True)
 class Settings:
-    provider: str = "azure"
-    voice: str = "tr-TR-EmelNeural"
+    provider: str = "xtts"  # "xtts" (a cloned voice) or "fake" (silent, for tests)
+    voice: str = ""  # name of a recording in voices/, e.g. "mom" for voices/mom.wav
     rate: float = 1.0  # speaking speed, 0.5 - 2.0
     intro: bool = True
     max_part_minutes: float | None = None  # None = one file per chapter
@@ -26,7 +26,6 @@ class Settings:
     bitrate: str = "64k"
     min_chapter_chars: int = 1200  # EPUB sections shorter than this merge into the previous chapter
     pdf_part_chars: int = 30000  # PDF without detectable chapters is split into parts of about this size
-    requests_per_minute: int | None = None  # throttle (useful for free-tier Azure limits)
     pause_paragraph: float = 0.6  # seconds of silence between paragraphs
     pause_title: float = 1.0  # seconds of silence after a chapter title
     pause_scene_break: float = 1.8  # seconds of silence for a scene break such as "* * *"

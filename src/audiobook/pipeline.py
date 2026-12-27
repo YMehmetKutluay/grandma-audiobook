@@ -129,19 +129,6 @@ def _write_json(path: Path, data: dict) -> None:
     os.replace(tmp, path)
 
 
-class _Throttle:
-    def __init__(self, requests_per_minute: int | None):
-        self.interval = 60.0 / requests_per_minute if requests_per_minute else 0.0
-        self._last = 0.0
-
-    def wait(self) -> None:
-        if self.interval:
-            delay = self._last + self.interval - time.monotonic()
-            if delay > 0:
-                time.sleep(delay)
-            self._last = time.monotonic()
-
-
 # --- the pipeline -----------------------------------------------------------------------
 
 
@@ -170,11 +157,10 @@ class Pipeline:
         self.pronunciations = pronunciations or []
         self.pronunciation_signature = pronunciation_signature
         self.progress = progress or Progress()
-        self._throttle = _Throttle(settings.requests_per_minute)
         self._sleep = sleep
         self.state_path = out_dir / "state.json"
         self._voice_id = settings.voice
-        # Respelling verbs the way they are spoken only suits voices that imitate a person (XTTS), not the fixed Azure voices.
+        # Respelling verbs the way they are spoken only suits voices that imitate a person (XTTS), not other kinds of voice.
         self._respell = (
             make_softener(settings.soften_future_verbs, settings.soften_present_verbs)
             if getattr(provider, "spoken_spelling", False)
@@ -190,7 +176,6 @@ class Pipeline:
 
     def _synthesize(self, text: str) -> Path:
         def create() -> bytes:
-            self._throttle.wait()
             return synthesize_with_retry(
                 self.provider, text, self.settings.voice, self.settings.rate, sleep=self._sleep
             )

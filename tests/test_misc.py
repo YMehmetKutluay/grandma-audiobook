@@ -7,15 +7,14 @@ from audiobook.errors import ConfigError, SelectionError, TTSError, TTSTemporary
 from audiobook.naming import book_slug, chapter_filename, safe_name
 from audiobook.pipeline import parse_selection
 from audiobook.tts import synthesize_with_retry
-from audiobook.tts.azure import AzureProvider
 
 
 def test_cache_key_changes_with_every_input():
-    base = chunk_key("azure", "v", 1.0, "metin")
-    assert base == chunk_key("azure", "v", 1.0, "metin")
-    assert base != chunk_key("azure", "v", 1.0, "metin.")
-    assert base != chunk_key("azure", "v2", 1.0, "metin")
-    assert base != chunk_key("azure", "v", 0.9, "metin")
+    base = chunk_key("xtts", "v", 1.0, "metin")
+    assert base == chunk_key("xtts", "v", 1.0, "metin")
+    assert base != chunk_key("xtts", "v", 1.0, "metin.")
+    assert base != chunk_key("xtts", "v2", 1.0, "metin")
+    assert base != chunk_key("xtts", "v", 0.9, "metin")
     assert base != chunk_key("fake", "v", 1.0, "metin")
 
 
@@ -122,27 +121,11 @@ def test_retry_gives_up_and_does_not_retry_permanent_errors():
     assert Permanent.calls == 1
 
 
-def test_azure_requires_credentials(monkeypatch):
-    monkeypatch.delenv("AZURE_SPEECH_KEY", raising=False)
-    monkeypatch.delenv("AZURE_SPEECH_REGION", raising=False)
-    with pytest.raises(ConfigError, match="AZURE_SPEECH_KEY"):
-        AzureProvider()
-    monkeypatch.setenv("AZURE_SPEECH_KEY", "k")
-    with pytest.raises(ConfigError, match="AZURE_SPEECH_REGION"):
-        AzureProvider()
-
-
-def test_ssml_escapes_text():
-    ssml = AzureProvider.build_ssml("Tom & <Jerry>", "tr-TR-EmelNeural", 0.9)
-    assert "Tom &amp; &lt;Jerry&gt;" in ssml
-    assert "xml:lang='tr-TR'" in ssml and "rate='0.90'" in ssml
-
-
 def test_settings_precedence(tmp_path):
     config = tmp_path / "config.toml"
-    config.write_text('voice = "tr-TR-AhmetNeural"\nrate = 0.9\n', encoding="utf-8")
+    config.write_text('voice = "mom"\nrate = 0.9\n', encoding="utf-8")
     settings = load_settings(config, {"rate": 0.8, "voice": None})
-    assert settings.voice == "tr-TR-AhmetNeural" and settings.rate == 0.8
+    assert settings.voice == "mom" and settings.rate == 0.8
     config.write_text("bogus = 1\n", encoding="utf-8")
     with pytest.raises(ConfigError, match="bogus"):
         load_settings(config)
@@ -150,19 +133,11 @@ def test_settings_precedence(tmp_path):
         load_settings(None, {"rate": 0})
 
 
-def test_azure_empty_audio_is_an_error_not_cached(monkeypatch, tmp_path):
-    import httpx
-
-    monkeypatch.setenv("AZURE_SPEECH_KEY", "k")
-    monkeypatch.setenv("AZURE_SPEECH_REGION", "westeurope")
-    provider = AzureProvider()
-    provider._client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, content=b"")))
-    with pytest.raises(TTSError, match="no audio"):
-        provider.synthesize("* * *", "tr-TR-EmelNeural", 1.0)
+def test_empty_audio_is_an_error_and_is_not_cached(tmp_path):
     cache = ChunkCache(tmp_path)
     with pytest.raises(TTSError):
-        cache.get_or_create("azure", "v", 1.0, "x", "mp3", lambda: b"")
-    assert not list(tmp_path.rglob("*.mp3"))
+        cache.get_or_create("xtts", "v", 1.0, "x", "wav", lambda: b"")
+    assert not list(tmp_path.rglob("*.wav"))
 
 
 def test_yaml_config(tmp_path):
@@ -170,17 +145,16 @@ def test_yaml_config(tmp_path):
 
     config = tmp_path / "config.yaml"
     config.write_text(
-        "voice: tr-TR-AhmetNeural\nrate: 0.85\npause_paragraph: 0.9\npause_title: 2\npause_scene_break: 3\n"
-        "intro: false\nmax_part_minutes: 30\nrequests_per_minute:\nbitrate: 96k\n"
+        "voice: mom\nrate: 0.85\npause_paragraph: 0.9\npause_title: 2\npause_scene_break: 3\n"
+        "intro: false\nmax_part_minutes: 30\nbitrate: 96k\n"
         "pronunciations:\n  Beethoven: Betoven\n  NASA: nasa\n",
         encoding="utf-8",
     )
     s = load_settings(config)
     assert (s.voice, s.rate, s.pause_paragraph, s.pause_title, s.pause_scene_break) == (
-        "tr-TR-AhmetNeural", 0.85, 0.9, 2.0, 3.0,
+        "mom", 0.85, 0.9, 2.0, 3.0,
     )
     assert s.intro is False and s.max_part_minutes == 30.0 and s.bitrate == "96k"
-    assert s.requests_per_minute is None  # an empty value keeps the default
     assert load_inline_pronunciations(config) == {"Beethoven": "Betoven", "NASA": "nasa"}
     assert load_settings(config, {"rate": 1.1}).rate == 1.1  # command-line flags win
 
@@ -194,7 +168,6 @@ def test_yaml_config_errors(tmp_path):
         "pause_title: -1\n": "pause_title",
         "pause_paragraph: 99\n": "pause_paragraph",
         "rate: 3\n": "rate",
-        "requests_per_minute: 1.5\n": "requests_per_minute",
         "max_part_minutes: 0\n": "max_part_minutes",
         "colour: red\n": "colour",
         "- just\n- a list\n": "setting: value",

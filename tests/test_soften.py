@@ -92,11 +92,11 @@ def test_verbs_are_respelled_only_for_voices_that_imitate_a_person(tmp_path):
     assert "olucak" in spoken and "gelicek" in spoken and "olacak" not in spoken
 
 
-def test_turning_softening_on_rebuilds_a_cloned_voice_chapter_but_not_an_azure_style_one(tmp_path):
+def test_turning_softening_on_rebuilds_a_cloned_voice_chapter_but_not_other_voices(tmp_path):
     book = make_book()
     off, provider = make_pipeline(tmp_path, ClonedFakeProvider())
     off.build(book)
     on = Pipeline(provider, Settings(provider="fake", voice="fake-voice", soften_future_verbs=True), tmp_path, sleep=lambda s: None)
     assert on.build(book).skipped == 0
-    azure_like = Pipeline(FakeProvider(), Settings(provider="fake", voice="fake-voice", soften_future_verbs=True), tmp_path / "x")
-    assert azure_like._respell is None
+    plain_voice = Pipeline(FakeProvider(), Settings(provider="fake", voice="fake-voice", soften_future_verbs=True), tmp_path / "x")
+    assert plain_voice._respell is None

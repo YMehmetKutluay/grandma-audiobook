@@ -40,9 +40,9 @@ PronOpt = Annotated[
     Optional[Path],
     typer.Option("--pronunciations", help="Pronunciation file. Default: pronunciations.txt next to the book, if present."),
 ]
-VoiceOpt = Annotated[Optional[str], typer.Option(help="Voice name, e.g. tr-TR-EmelNeural. See the 'voices' command.")]
+VoiceOpt = Annotated[Optional[str], typer.Option(help="Name of a recording in voices/, e.g. mom. See the 'voices' command.")]
 RateOpt = Annotated[Optional[float], typer.Option(help="Speaking speed. 1.0 is normal, 0.9 is slightly slower.")]
-ProviderOpt = Annotated[Optional[str], typer.Option(help="TTS provider: azure or xtts.")]
+ProviderOpt = Annotated[Optional[str], typer.Option(help="Voice provider: xtts (a cloned voice) or fake (silent, for tests).")]
 RefreshOpt = Annotated[
     bool, typer.Option("--refresh-text", help="Overwrite the editable text files with a fresh extraction from the book.")
 ]
@@ -258,19 +258,16 @@ def estimate_cmd(
 
 @app.command()
 @_handle_errors
-def voices(
-    provider: ProviderOpt = None,
-    locale: Annotated[str, typer.Option(help="Language/region code.")] = "tr-TR",
-) -> None:
-    """List the available voices for the TTS provider."""
+def voices(provider: ProviderOpt = None) -> None:
+    """List the voices the voice server has (the recordings in voices/)."""
     settings = Settings() if provider is None else Settings(provider=provider)
     tts = create_provider(settings.provider)
-    found = tts.list_voices(locale)
+    found = tts.list_voices()
     if not found:
-        typer.echo(f"No voices found for {locale}.")
+        typer.echo("No voices found. Put a recording in the voices/ folder.")
         return
     for v in found:
-        typer.echo(f"{v.name:<28} {v.gender:<8} {v.description}")
+        typer.echo(f"{v.name:<24} {v.description}")
 
 
 # Optional feature: publish as a private podcast. To remove it, delete these lines and the publish/ package.
