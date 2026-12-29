@@ -60,3 +60,20 @@ max_chunk_chars: 2000
 # so list them here:  ABD: a be de
 pronunciations:
   # Beethoven: Betoven
+
+# ---------------------------------------------------------------- Calibrated voices
+# Written by the 'calibrate' command, one entry per voice. They win over the settings above for that voice.
+# Delete an entry to calibrate that voice again.
+voices:
+  anne1:
+    calibrated: true
+    recording: anne1@b372ae402f-c28
+    rate: 0.9
+    pause_sentence: 0.6
+    pause_paragraph: 1.1
+  baba1:
+    calibrated: true
+    recording: baba1@a9622d91a9-c28
+    rate: 1.17
+    pause_sentence: 0.3
+    pause_paragraph: 0.3
