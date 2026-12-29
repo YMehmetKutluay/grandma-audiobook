@@ -67,13 +67,13 @@ pronunciations:
 voices:
   anne1:
     calibrated: true
-    recording: anne1@b372ae402f-c28
-    rate: 0.9
-    pause_sentence: 0.6
-    pause_paragraph: 1.1
+    recording: anne1@44d5b1e926-call
+    rate: 0.91
+    pause_sentence: 0.55
+    pause_paragraph: 0.85
   baba1:
     calibrated: true
-    recording: baba1@a9622d91a9-c28
-    rate: 1.17
+    recording: baba1@3722955c26-call
+    rate: 1.14
     pause_sentence: 0.3
-    pause_paragraph: 0.3
+    pause_paragraph: 0.45
