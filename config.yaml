@@ -13,6 +13,7 @@ provider: xtts
 voice: baba1
 
 # Speaking speed. 1.0 is normal. Between 0.5 and 2.0.  0.9 or 0.85 is calmer and easier to follow.
+# A calibrated voice has its own rate and pauses in the "voices:" section at the end of this file. Those win.
 rate: 1.0
 
 # ---------------------------------------------------------------- Pauses (seconds of silence)

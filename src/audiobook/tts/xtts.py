@@ -16,6 +16,7 @@ class XttsProvider:
     name = "xtts"
     max_chars = 220  # XTTS warns that Turkish pieces over 226 characters may come out truncated
     audio_ext = "wav"
+    calibratable = True  # its speed and pauses can be calibrated against the recording the voice was cloned from
     spoken_spelling = True  # a cloned voice reads respelled text (olucak) as the person would say it
 
     def __init__(self, url: str | None = None, timeout: float = 900.0):

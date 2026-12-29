@@ -7,13 +7,16 @@ import hashlib
 import json
 import logging
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Callable, Optional
 
 import typer
 
 from . import __version__
-from .config import Settings, find_config, load_inline_pronunciations, load_settings
+from . import audio
+from . import calibrate as calibration
+from .config import Settings, find_config, load_inline_pronunciations, load_settings, save_voice_profile, voice_profile
 from .errors import AudiobookError, ConfigError
 from .naming import book_slug
 from .pipeline import CHARS_PER_SECOND, Pipeline, Progress, estimate, parse_selection
@@ -131,7 +134,7 @@ def _context(
 def _describe(settings: Settings) -> str:
     split = f", chapters split at {settings.max_part_minutes:g} min" if settings.max_part_minutes else ""
     return (
-        f"Voice {settings.voice}, speed {settings.rate:g}, pauses: paragraph {settings.pause_paragraph:g}s / "
+        f"Voice {settings.voice}{' (calibrated)' if settings.calibrated else ''}, speed {settings.rate:g}, pauses: paragraph {settings.pause_paragraph:g}s / "
         f"title {settings.pause_title:g}s / scene break {settings.pause_scene_break:g}s"
         + (f" / sentence {settings.pause_sentence:g}s" if settings.pause_sentence else "")
         + split
@@ -167,6 +170,13 @@ def build(
     config: ConfigOpt = None,
     pronunciations: PronOpt = None,
     refresh_text: RefreshOpt = False,
+    calibrate_first: Annotated[
+        bool,
+        typer.Option(
+            "--calibrate/--no-calibrate",
+            help="Calibrate the voice first if it has not been calibrated for this recording (needs the original recording).",
+        ),
+    ] = True,
     verbose: VerboseOpt = False,
 ) -> None:
     """Convert a book into one MP3 per chapter."""
@@ -177,6 +187,9 @@ def build(
     settings, entries, signature, out_dir = _context(book, output, config, pronunciations, overrides)
     _setup_logging(out_dir / "build.log", verbose)
     tts = create_provider(settings.provider)
+    config_path = config if config is not None else find_config(book.parent)
+    if calibrate_first and getattr(tts, "calibratable", False) and config_path is not None:
+        settings = _calibrate_if_needed(tts, settings, config_path, overrides)
     loaded = load_book(book, settings, out_dir / "text", refresh=refresh_text)
     selected = parse_selection(chapters, len(loaded.chapters))
 
@@ -186,6 +199,100 @@ def build(
     result = pipeline.build(loaded, selected)
     typer.echo(f"\nDone. {len(result.built)} file(s) written, {result.skipped} chapter(s) already up to date.")
     typer.echo(f"Audio files: {out_dir / 'mp3'}")
+
+
+def _run_calibration(tts, settings: Settings, recording: Path, text_path: Path, takes: int) -> calibration.Calibration:
+    text = calibration.sample_text(text_path)
+    original = calibration.to_float(audio.decode_to_pcm(recording))
+    total = calibration.pieces_to_render(tts, settings, text, takes)
+    done = [0]
+    tty = sys.stdout.isatty()
+
+    def piece() -> None:
+        done[0] += 1
+        if tty:
+            typer.echo(f"\r    reading the sample in the cloned voice: {done[0]}/{total}", nl=False)
+
+    typer.echo(f"Reading the text of {recording.name} in the voice '{settings.voice}', {takes} time(s)...")
+    result = calibration.calibrate(tts, settings, original, text, takes, piece)
+    if tty:
+        typer.echo("\r" + " " * 70 + "\r", nl=False)
+    return result
+
+
+def _calibrate_if_needed(tts, settings: Settings, config_path: Path, overrides: dict) -> Settings:
+    """Part of 'build': calibrate once per recording, write the result to config.yaml, then carry on with it."""
+    if not settings.voice:
+        return settings
+    recording_id = tts.cache_voice_id(settings.voice)
+    profile = voice_profile(config_path, settings.voice)
+    if profile.get("calibrated") and profile.get("recording") == recording_id:
+        return settings  # already done for this recording
+    recording = calibration.find_recording(settings.voice, calibration.default_voices_dir())
+    text_path = calibration.default_text_path()
+    if recording is None or not text_path.is_file():
+        typer.secho(
+            f"Not calibrating the voice '{settings.voice}': the original recording ({settings.voice}.m4a or similar in "
+            f"voices/) or the text {text_path} is missing. Carrying on with the settings in config.yaml.",
+            fg=typer.colors.YELLOW,
+        )
+        return settings
+    typer.echo(f"The voice '{settings.voice}' has not been calibrated for this recording. Doing it now (once).")
+    result = _run_calibration(tts, settings, recording, text_path, takes=2)
+    typer.echo(calibration.report(result))
+    try:
+        save_voice_profile(config_path, settings.voice, result.profile(recording_id))
+    except OSError as exc:  # e.g. config.yaml is mounted read-only
+        typer.secho(f"Could not write {config_path} ({exc}). Using the numbers for this run only.", fg=typer.colors.YELLOW)
+        return replace(settings, **{k: getattr(result, k) for k in ("rate", "pause_sentence", "pause_paragraph")})
+    typer.echo(f"Saved to {config_path.name}. It is not done again for this recording.\n")
+    return load_settings(config_path, overrides)
+
+
+@app.command(name="calibrate")
+@_handle_errors
+def calibrate_cmd(
+    voice: VoiceOpt = None,
+    takes: Annotated[int, typer.Option(help="How many times the sample is read. The results are averaged.")] = 2,
+    text: Annotated[Optional[Path], typer.Option(help="The text the person read. Default: docs/voice-sample.md.")] = None,
+    recording: Annotated[
+        Optional[Path], typer.Option(help="The original recording. Default: voices/<voice>.m4a (or another audio format).")
+    ] = None,
+    force: Annotated[bool, typer.Option("--force", help="Calibrate again even if this recording was calibrated before.")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Show the result without writing it to config.yaml.")] = False,
+    config: ConfigOpt = None,
+    provider: ProviderOpt = None,
+    verbose: VerboseOpt = False,
+) -> None:
+    """Compare the cloned voice with the recording it was cloned from and set its speed and pauses to match."""
+    _setup_logging(None, verbose)
+    config_path = config if config is not None else find_config(Path("."))
+    if config_path is None or not config_path.is_file():
+        raise ConfigError("No config.yaml found. Run this from the project folder, or give --config.")
+    settings = load_settings(config_path, {"voice": voice, "provider": provider})
+    if not settings.voice:
+        raise ConfigError("Name the voice: --voice mom, or set 'voice:' in config.yaml.")
+    tts = create_provider(settings.provider)
+    if not getattr(tts, "calibratable", False):
+        raise ConfigError(f"The provider '{settings.provider}' cannot be calibrated.")
+    recording_id = tts.cache_voice_id(settings.voice)
+    profile = voice_profile(config_path, settings.voice)
+    if profile.get("calibrated") and profile.get("recording") == recording_id and not force:
+        typer.echo(f"The voice '{settings.voice}' is already calibrated for this recording. Use --force to do it again.")
+        return
+    recording_path = recording or calibration.find_recording(settings.voice, calibration.default_voices_dir())
+    if recording_path is None:
+        raise ConfigError(
+            f"The original recording of '{settings.voice}' was not found in {calibration.default_voices_dir()}. "
+            "Give it with --recording."
+        )
+    result = _run_calibration(tts, settings, recording_path, text or calibration.default_text_path(), takes)
+    typer.echo(calibration.report(result))
+    if dry_run:
+        typer.echo("\nDry run: config.yaml was not changed.")
+        return
+    save_voice_profile(config_path, settings.voice, result.profile(recording_id))
+    typer.echo(f"\nSaved to {config_path.name} under 'voices: {settings.voice}'. A later build uses these numbers.")
 
 
 @app.command()
