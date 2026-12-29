@@ -53,8 +53,8 @@ def default_text_path() -> Path:
 
 
 def find_recording(voice: str, voices_dir: Path) -> Path | None:
-    """The original recording of a voice. The clip prepared for XTTS (voices/<name>.wav) is only used as a last
-    resort, because it holds just the first 28 seconds of the text."""
+    """The recording of a voice: the original file, or the prepared voices/<name>.wav when that is longer than 30
+    seconds. A shorter .wav is a clip from an older version of the tool and holds only the first part of the text."""
     found = [voices_dir / f"{voice}{suffix}" for suffix in AUDIO_SUFFIXES if suffix != ".wav"]
     for path in found:
         if path.is_file():
@@ -63,7 +63,7 @@ def find_recording(voice: str, voices_dir: Path) -> Path | None:
     if clip.is_file():
         try:
             with wave.open(str(clip)) as w:
-                if w.getnframes() / w.getframerate() > 30:  # longer than a prepared clip: this is the original
+                if w.getnframes() / w.getframerate() > 30:  # a whole recording, not an old 28 second clip
                     return clip
         except (wave.Error, EOFError):
             pass

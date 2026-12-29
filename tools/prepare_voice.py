@@ -1,7 +1,8 @@
 """Turn a recording into a reference clip for voice cloning: voices/<name>.<any format> -> voices/<name>.wav.
 
-It removes the silence at the start, evens out the volume, and keeps up to about 28 seconds, cutting at a pause between
-sentences (XTTS uses at most 30 seconds of the reference). Needs ffmpeg, so run it inside the Docker image:
+It removes the silence at the start and the end, evens out the volume, and keeps the whole recording (up to two
+minutes; a longer one is cut at a pause between sentences). The voice server splits it into clips the model accepts.
+Needs ffmpeg, so run it inside the Docker image:
 
     docker run --rm --entrypoint python -v "$PWD/voices:/voices" -v "$PWD/tools/prepare_voice.py:/p.py" audiobook \
         /p.py /voices/mom.m4a /voices/mom.wav
@@ -13,7 +14,7 @@ import sys
 from pathlib import Path
 
 MIN_SECONDS = 10.0
-MAX_SECONDS = 28.0
+MAX_SECONDS = 120.0
 SILENCE_DB = -40
 SILENCE_MIN = 0.35  # seconds of quiet that count as a pause between sentences
 PAD = 0.15
@@ -52,16 +53,18 @@ def silences(path: Path) -> list[tuple[float, float]]:
 
 
 def choose_window(total: float, pauses: list[tuple[float, float]]) -> tuple[float, float]:
-    """Start after the leading silence; end at the last pause that keeps the clip within MAX_SECONDS."""
+    """Start after the leading silence and end where the last speech ends. A recording longer than MAX_SECONDS is cut
+    at the last pause that keeps it within the limit."""
     start = 0.0
     if pauses and pauses[0][0] <= 0.1:
         start = max(0.0, pauses[0][1] - PAD)
+    end = total
+    if pauses and pauses[-1][1] >= total - 0.1 and pauses[-1][0] > start:
+        end = pauses[-1][0] + PAD  # a silence that runs to the end of the file
     limit = start + MAX_SECONDS
-    candidates = [p_start for p_start, _ in pauses if start + MIN_SECONDS <= p_start <= limit]
-    if candidates:
-        end = candidates[-1] + PAD
-    else:
-        end = min(total, limit)
+    if end > limit:
+        candidates = [p_start for p_start, _ in pauses if start + MIN_SECONDS <= p_start <= limit]
+        end = candidates[-1] + PAD if candidates else limit
     return start, min(end, total)
 
 

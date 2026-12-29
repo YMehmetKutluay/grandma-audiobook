@@ -52,8 +52,8 @@ and only if you publish.
    quiet room. A Turkish handout for them is in `docs/voice-sample-tr.pdf`. Save the file in `voices/` under a short
    name made of letters, digits, `-` and `_`, for example `voices/mom.m4a`. Any common audio format works.
 4. **Put the book in `books/`** and set the voice in `config.yaml`: `voice: mom`.
-5. **Try the voice.** `./xtts-test.command mom --quick` prepares the recording (it creates `voices/mom.wav`, a clean
-   clip of up to 28 seconds, which the build needs), starts the voice server, renders the first 3 paragraphs of
+5. **Try the voice.** `./xtts-test.command mom --quick` prepares the recording (it creates `voices/mom.wav`: the whole
+   recording with the silence at both ends cut off and the volume evened out, which the build needs), starts the voice server, renders the first 3 paragraphs of
    chapter 3 in about 3 minutes, and stops the server. Listen to the result in `output/xtts-test/mom/`.
    `./xtts-test.command mom` without `--quick` renders the whole chapter (about 50 minutes). Chapter 3 is the first
    real chapter of the Huxley book the project was built on. For your book, change `CHAPTER` at the top of
@@ -204,8 +204,9 @@ pause we add is the person's pause minus the voice's.
 ./audiobook.command calibrate --dry-run      # show the numbers, change nothing
 ./audiobook.command calibrate --force        # do it again
 ```
-It takes 3 to 5 minutes and needs the voice server running and the **original recording** (not only the prepared
-`.wav` clip) in `voices/`, because the clip holds just the first 28 seconds.
+It takes 3 to 5 minutes and needs the voice server running and the recording of the voice in `voices/` (the original
+file, or the prepared `.wav` if that is longer than 30 seconds). A prepared clip from an older version of the tool
+holds only the first 28 seconds of the text, so record the voice again or prepare it again from the original.
 
 **It happens by itself once.** The first `build` for a voice that has not been calibrated runs it, writes the result
 into `config.yaml`, and carries on with the new numbers. The result sits at the end of the file, one entry per voice:
@@ -389,8 +390,9 @@ To try the whole pipeline without the voice server, use the fake provider. It pr
   written for Turkish. Another language needs changes in `src/audiobook/text/` and in the language sent to the voice
   server (`src/audiobook/tts/xtts.py`).
 - No DRM removal. No OCR for scanned PDFs.
-- The voice server uses the whole 28-second reference clip to copy the speaking style (the library default uses only
-  the first 6 seconds). That matched the person more closely in measurements, but it is still a clone, not the person.
+- The voice server uses the whole recording (up to two minutes, in clips of under 30 seconds) to copy the speaking style.
+  The library default uses only the first 6 seconds. More of the recording matched the person more closely in
+  measurements, but it is still a clone, not the person.
 - A cloned voice is random: the same sentence comes out slightly different each time, and now and then a word is
   mispronounced or loses a syllable. There is no automatic check for this yet.
 - The voice does not know where a human reader would pause between words without a comma. Adding commas to the
