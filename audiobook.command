@@ -5,6 +5,7 @@
 #   ./audiobook.command kitap.epub           convert books/kitap.epub (same as: build kitap.epub)
 #   ./audiobook.command preview kitap.epub   any command: build, preview, chapters, estimate, voices, --help
 #   ./audiobook.command build kitap.epub --rate 0.9 --chapters 1-3
+#   ./audiobook.command calibrate            set the voice's speed and pauses to match its recording (build does it once, too)
 #
 # Voice, speed, pauses and other settings are read from config.yaml in this folder.
 # Options typed on the command line override config.yaml for that run.
@@ -102,11 +103,22 @@ tty_args=()
 # Settings come from config.yaml in this folder (unless --config is given explicitly).
 config_mount=()
 case "${args[0]}" in
-  build|preview|chapters|estimate|publish|unpublish)
+  build|preview|chapters|estimate|publish|unpublish|calibrate)
     if [ -f config.yaml ] && ! printf '%s\n' "${args[@]}" | grep -q -- '^--config'; then
-      config_mount=(-v "$PWD/config.yaml:/config.yaml:ro")
+      case "${args[0]}" in
+        build|calibrate) config_mount=(-v "$PWD/config.yaml:/config.yaml") ;;  # writable: calibrating a voice saves its result here
+        *) config_mount=(-v "$PWD/config.yaml:/config.yaml:ro") ;;
+      esac
       args+=(--config /config.yaml)
     fi
+    ;;
+esac
+# Calibrating a voice needs the original recording and the text it reads.
+voice_mounts=()
+case "${args[0]}" in
+  build|calibrate)
+    [ -d voices ] && voice_mounts+=(-v "$PWD/voices:/voices:ro")
+    [ -d docs ] && voice_mounts+=(-v "$PWD/docs:/docs:ro")
     ;;
 esac
 
@@ -127,7 +139,7 @@ if [ "${args[0]}" = "build" ]; then
 fi
 
 docker run --rm ${name_args[@]+"${name_args[@]}"} ${tty_args[@]+"${tty_args[@]}"} ${env_args[@]+"${env_args[@]}"} \
-  ${config_mount[@]+"${config_mount[@]}"} \
+  ${config_mount[@]+"${config_mount[@]}"} ${voice_mounts[@]+"${voice_mounts[@]}"} \
   -v "$PWD/books:/books" \
   -v "$PWD/output:/output" \
   "$IMAGE" "${args[@]}"

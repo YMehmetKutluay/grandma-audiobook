@@ -5,15 +5,18 @@ tool, running in Docker, sends it text and receives audio. It only listens on th
 
 Start it with ./xtts.command. The first start downloads the model (about 3.5 GB), and every start loads it, which takes about a minute.
 
-Voices are reference recordings: voices/<name>.wav (mono, 10 to 30 seconds of clean speech).
+Voices are reference recordings: voices/<name>.wav (mono, at least 10 seconds of clean speech, prepared by
+tools/prepare_voice.py). The whole recording is used.
 """
 
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import sys
+import tempfile
 import time
 from urllib.parse import urlsplit
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -24,6 +27,12 @@ VOICES_DIR = Path(os.environ.get("XTTS_VOICES_DIR", ROOT / "voices"))
 PORT = int(os.environ.get("XTTS_PORT", "8020"))
 DEVICE = os.environ.get("XTTS_DEVICE", "cpu")
 LICENSE_MARKER = ROOT / ".venv-xtts" / ".license-accepted"
+# Seconds of the recording that shape the speaking style (pace, expression). The library default is 6, which ignores
+# most of a recording. "all" uses the whole recording, a number caps it. The recording is split into clips of under 30
+# seconds, because the model cuts each clip at 30 seconds.
+_COND = os.environ.get("XTTS_GPT_COND_LEN", "all").strip().lower()
+GPT_COND_LEN = None if _COND == "all" else int(_COND)
+SETUP_VERSION = "call" if GPT_COND_LEN is None else f"c{GPT_COND_LEN}"  # part of the voice's identity: audio made with another setup is not reused
 MAX_TEXT_CHARS = 400  # XTTS truncates Turkish pieces longer than about 226 characters; the tool sends at most 220
 NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,60}")
 MODEL_NAME = "tts_models/multilingual/multi-dataset/xtts_v2"
@@ -33,6 +42,7 @@ if not LICENSE_MARKER.exists():
 os.environ["COQUI_TOS_AGREED"] = "1"
 
 import numpy as np  # noqa: E402
+from reference_clips import split_reference  # noqa: E402
 import soundfile as sf  # noqa: E402
 from TTS.api import TTS  # noqa: E402
 
@@ -57,14 +67,19 @@ def file_hash(path: Path) -> str:
 
 
 def list_voices() -> dict[str, str]:
-    return {p.stem: file_hash(p) for p in sorted(VOICES_DIR.glob("*.wav")) if NAME_RE.fullmatch(p.stem)}
+    return {p.stem: f"{file_hash(p)}-{SETUP_VERSION}" for p in sorted(VOICES_DIR.glob("*.wav")) if NAME_RE.fullmatch(p.stem)}
 
 
 def latents_for(name: str, path: Path):
     digest = file_hash(path)
     cached = _latents.get(name)
     if cached is None or cached[0] != digest:  # computed once per voice, and again if the recording changes
-        gpt_latent, speaker_embedding = MODEL.get_conditioning_latents(audio_path=[str(path)])
+        with tempfile.TemporaryDirectory() as folder:
+            clips, total = split_reference(path, Path(folder))
+            style_seconds = math.ceil(total) if GPT_COND_LEN is None else min(GPT_COND_LEN, math.ceil(total))
+            gpt_latent, speaker_embedding = MODEL.get_conditioning_latents(
+                audio_path=[str(clip) for clip in clips], gpt_cond_len=style_seconds, gpt_cond_chunk_len=6
+            )
         cached = (digest, gpt_latent, speaker_embedding)
         _latents[name] = cached
     return cached[1], cached[2]

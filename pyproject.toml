@@ -18,6 +18,7 @@ dependencies = [
     "pyyaml>=6.0",
     "boto3>=1.36",  # only used by the optional 'publish' feature
     "pillow>=10",  # prepares the cover photo
+    "numpy>=1.26",  # measures the recording when a voice is calibrated
 ]
 
 [project.optional-dependencies]

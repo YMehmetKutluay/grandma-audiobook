@@ -13,6 +13,7 @@ provider: xtts
 voice: baba1
 
 # Speaking speed. 1.0 is normal. Between 0.5 and 2.0.  0.9 or 0.85 is calmer and easier to follow.
+# A calibrated voice has its own rate and pauses in the "voices:" section at the end of this file. Those win.
 rate: 1.0
 
 # ---------------------------------------------------------------- Pauses (seconds of silence)
@@ -59,3 +60,20 @@ max_chunk_chars: 2000
 # so list them here:  ABD: a be de
 pronunciations:
   # Beethoven: Betoven
+
+# ---------------------------------------------------------------- Calibrated voices
+# Written by the 'calibrate' command, one entry per voice. They win over the settings above for that voice.
+# Delete an entry to calibrate that voice again.
+voices:
+  anne1:
+    calibrated: true
+    recording: anne1@44d5b1e926-call
+    rate: 0.91
+    pause_sentence: 0.55
+    pause_paragraph: 0.85
+  baba1:
+    calibrated: true
+    recording: baba1@3722955c26-call
+    rate: 1.14
+    pause_sentence: 0.3
+    pause_paragraph: 0.45

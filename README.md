@@ -52,15 +52,16 @@ and only if you publish.
    quiet room. A Turkish handout for them is in `docs/voice-sample-tr.pdf`. Save the file in `voices/` under a short
    name made of letters, digits, `-` and `_`, for example `voices/mom.m4a`. Any common audio format works.
 4. **Put the book in `books/`** and set the voice in `config.yaml`: `voice: mom`.
-5. **Try the voice.** `./xtts-test.command mom --quick` prepares the recording (it creates `voices/mom.wav`, a clean
-   clip of up to 28 seconds, which the build needs), starts the voice server, renders the first 3 paragraphs of
+5. **Try the voice.** `./xtts-test.command mom --quick` prepares the recording (it creates `voices/mom.wav`: the whole
+   recording with the silence at both ends cut off and the volume evened out, which the build needs), starts the voice server, renders the first 3 paragraphs of
    chapter 3 in about 3 minutes, and stops the server. Listen to the result in `output/xtts-test/mom/`.
    `./xtts-test.command mom` without `--quick` renders the whole chapter (about 50 minutes). Chapter 3 is the first
    real chapter of the Huxley book the project was built on. For your book, change `CHAPTER` at the top of
    `xtts-test.command`. `./audiobook.command chapters your-book.epub` lists the chapters.
 6. **Start the voice server** and leave its window open: `./xtts.command` (wait for `Listening on ...`).
 7. **Convert the book** in a second window, keeping the Mac plugged in:
-   `caffeinate -i ./audiobook.command build "your-book.epub"`. Allow roughly **1.5 to 2 times the length of the
+   `caffeinate -i ./audiobook.command build "your-book.epub"`. The first build with a new recording starts with a
+   [calibration](#calibrating-a-voice) of 3 to 5 minutes. Then allow roughly **1.5 to 2 times the length of the
    audio**. A book of 7 hours 44 minutes took about 13 hours. The MP3 files appear in `output/<book>/mp3/`.
 8. **Optional: publish** as a podcast, see below.
 
@@ -105,6 +106,7 @@ File names in `books/` can be given without the folder.
 | See the detected chapters | `audiobook chapters /books/kitap.epub` |
 | See characters and approximate length | `audiobook estimate /books/kitap.epub` |
 | List the voice recordings the server knows | `audiobook voices` |
+| Match the voice's speed and pauses to its recording | `audiobook calibrate` |
 | Hear a 3-paragraph sample | `audiobook preview /books/kitap.epub --chapter 1` |
 | Convert the whole book | `audiobook build /books/kitap.epub` |
 
@@ -124,6 +126,7 @@ You normally set speed and pauses in `config.yaml`. These options do the same fo
 | `--no-intro` | No spoken title and author at the start |
 | `--max-part-minutes 30` | Split chapters longer than 30 minutes into parts, such as `03 - Title (1 of 2).mp3`. By default every chapter is one file. |
 | `--refresh-text` | Throw away your manual text edits and extract the book again |
+| `--no-calibrate` | Do not calibrate the voice first, even if it has not been calibrated yet |
 | `-o /output/name` | Write to `output/name/<book>/` instead of `output/<book>/` |
 
 You can change the part length later: run `build` again with `--max-part-minutes 30` (or without it to go back to one
@@ -184,6 +187,48 @@ file next to the book (`word = replacement` per line) still works and is combine
 
 A `config.yaml` or `config.toml` placed next to a book in `books/` is only used when the tool is run without
 `./audiobook.command`, or when you pass `--config` yourself.
+
+## Calibrating a voice
+
+A cloned voice does not read at the speed of the person it was cloned from, and it pauses differently. Calibration
+measures that and fixes the three settings we control: `rate`, `pause_sentence` and `pause_paragraph`.
+
+How it works: the person recorded a known text ([docs/voice-sample.md](docs/voice-sample.md)). The tool reads the
+same text in the cloned voice, twice, and compares it with the recording: words per second of speech, and the
+silence after a sentence and after a paragraph. The voice leaves some silence of its own between two pieces, so the
+pause we add is the person's pause minus the voice's.
+
+```
+./audiobook.command calibrate                # the voice in config.yaml
+./audiobook.command calibrate --voice dad    # another voice
+./audiobook.command calibrate --dry-run      # show the numbers, change nothing
+./audiobook.command calibrate --force        # do it again
+```
+It takes 3 to 5 minutes and needs the voice server running and the recording of the voice in `voices/` (the original
+file, or the prepared `.wav` if that is longer than 30 seconds). A prepared clip from an older version of the tool
+holds only the first 28 seconds of the text, so record the voice again or prepare it again from the original.
+
+**It happens by itself once.** The first `build` for a voice that has not been calibrated runs it, writes the result
+into `config.yaml`, and carries on with the new numbers. The result sits at the end of the file, one entry per voice:
+```yaml
+voices:
+  mom:
+    calibrated: true
+    recording: mom@3fa9c1d2e4-c28
+    rate: 0.94
+    pause_sentence: 0.55
+    pause_paragraph: 1.1
+```
+That entry is the flag. While it matches the recording, later builds skip the calibration. If you record again under
+the same name, or the voice setup of the server changes, the recording no longer matches and the next build
+calibrates again. The numbers of an entry win over the top-level `rate` and `pause_` settings for that voice, so
+several voices can sit side by side. A `--rate` on the command line still wins over both. Delete an entry to
+calibrate that voice again, or use `--no-calibrate` to skip it for one build.
+
+What it cannot do: it sets the overall speed and the pauses after sentences and paragraphs, nothing else. It cannot
+make the clone more expressive, it does not touch the short pauses at commas that the voice makes by itself, and it is
+only as good as the recording. If the person did not read the sample text, or read it very differently from how
+they read a book, the numbers will be off.
 
 ## A cover photo
 
@@ -291,6 +336,7 @@ position across separate files. The podcast route above does.
 | `Cannot reach the voice server` | Start `./xtts.command` and wait for `Listening`. If it is running, check that Docker Desktop is up. |
 | `No voice recording named '...'` | The build needs `voices/<name>.wav`. Run `./xtts-test.command <name> --quick` once to create it from your recording, and check `voice:` in `config.yaml`. |
 | `This book is already being converted` | Another build of the same book is running (look for another Terminal window or `docker ps`). Wait for it, or stop it. |
+| `Not calibrating the voice` | The calibration needs the original recording (`voices/<name>.m4a` or similar) and `docs/voice-sample.md`. The build carries on with the settings in `config.yaml`. |
 | `Missing .env file with your storage settings` | Only `publish` needs `.env`. Copy `.env.example` to `.env` and fill it in. |
 | The Mac gets slow, the build crawls | Close other apps (especially browsers). XTTS needs about 2 GB and the Mac may swap. |
 | A word is mispronounced or a syllable is missing | It is random, the same sentence can come out differently next time. For a name or a word that is always wrong, add it under `pronunciations:` in `config.yaml`. |
@@ -300,7 +346,8 @@ position across separate files. The podcast route above does.
 ## How it works
 
 `book file → chapters → cleaned text → Turkish normalization (numbers, dates, abbreviations, acronyms) → spoken verb
-forms → sentence chunks → cloned voice (cached) → chapter audio with pauses → loudness normalization → MP3 + tags`
+forms → sentence chunks → cloned voice (cached, speed from the calibration) → chapter audio with pauses →
+loudness normalization → MP3 + tags`
 
 Folder layout for each book:
 ```
@@ -343,6 +390,9 @@ To try the whole pipeline without the voice server, use the fake provider. It pr
   written for Turkish. Another language needs changes in `src/audiobook/text/` and in the language sent to the voice
   server (`src/audiobook/tts/xtts.py`).
 - No DRM removal. No OCR for scanned PDFs.
+- The voice server uses the whole recording (up to two minutes, in clips of under 30 seconds) to copy the speaking style.
+  The library default uses only the first 6 seconds. More of the recording matched the person more closely in
+  measurements, but it is still a clone, not the person.
 - A cloned voice is random: the same sentence comes out slightly different each time, and now and then a word is
   mispronounced or loses a syllable. There is no automatic check for this yet.
 - The voice does not know where a human reader would pause between words without a comma. Adding commas to the
