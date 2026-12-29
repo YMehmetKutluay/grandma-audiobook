@@ -24,6 +24,10 @@ VOICES_DIR = Path(os.environ.get("XTTS_VOICES_DIR", ROOT / "voices"))
 PORT = int(os.environ.get("XTTS_PORT", "8020"))
 DEVICE = os.environ.get("XTTS_DEVICE", "cpu")
 LICENSE_MARKER = ROOT / ".venv-xtts" / ".license-accepted"
+# Seconds of the recording that shape the speaking style (pace, expression). The library default is 6, which ignores
+# most of the 28 second reference clip. Using all of it matched the person more closely in measurements.
+GPT_COND_LEN = int(os.environ.get("XTTS_GPT_COND_LEN", "28"))
+SETUP_VERSION = f"c{GPT_COND_LEN}"  # part of the voice's identity, so audio made with another setup is not reused
 MAX_TEXT_CHARS = 400  # XTTS truncates Turkish pieces longer than about 226 characters; the tool sends at most 220
 NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,60}")
 MODEL_NAME = "tts_models/multilingual/multi-dataset/xtts_v2"
@@ -57,14 +61,14 @@ def file_hash(path: Path) -> str:
 
 
 def list_voices() -> dict[str, str]:
-    return {p.stem: file_hash(p) for p in sorted(VOICES_DIR.glob("*.wav")) if NAME_RE.fullmatch(p.stem)}
+    return {p.stem: f"{file_hash(p)}-{SETUP_VERSION}" for p in sorted(VOICES_DIR.glob("*.wav")) if NAME_RE.fullmatch(p.stem)}
 
 
 def latents_for(name: str, path: Path):
     digest = file_hash(path)
     cached = _latents.get(name)
     if cached is None or cached[0] != digest:  # computed once per voice, and again if the recording changes
-        gpt_latent, speaker_embedding = MODEL.get_conditioning_latents(audio_path=[str(path)])
+        gpt_latent, speaker_embedding = MODEL.get_conditioning_latents(audio_path=[str(path)], gpt_cond_len=GPT_COND_LEN, gpt_cond_chunk_len=6)
         cached = (digest, gpt_latent, speaker_embedding)
         _latents[name] = cached
     return cached[1], cached[2]
