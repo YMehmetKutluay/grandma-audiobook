@@ -320,10 +320,12 @@ Other apps that accept a feed address: **Pocket Casts** (paste the address into 
 Addict** (add a podcast by URL). **Spotify** cannot follow a feed you paste in. **YouTube Music** is not built for
 private feeds, I did not find a way. So there is no Spotify or YouTube button.
 
-The button opens a link of the form `antennapod-subscribe://<feed address>`, which the app handles on the phone itself.
-The address never goes to a third-party site. AntennaPod's own "open in AntennaPod" web page would show an install
-guide to people without the app, but it would receive the secret address, so this tool does not use it. Not tested on
-a real Android phone yet: I checked the link format against AntennaPod's source code and the page's HTML.
+The button is AntennaPod's own link (`https://antennapod.org/deeplink/subscribe?url=...`). With the app installed, the
+phone hands it straight to the app. Without the app, it opens a page on antennapod.org that explains how to install
+it, and that site then sees the secret feed address. That is why the page asks to install the app first. The shorter
+`antennapod-subscribe://https://...` link does not work: Chrome turns it into `antennapod-subscribe://https//...`,
+AntennaPod adds `http://` in front and looks for a server called "https". If the button does not work for someone,
+the address can be pasted in the app: **+**, **Add Podcast**, **Add podcast by RSS address**.
 
 ### Trying a different voice or speed without disturbing her
 Build the new version, then publish it as a separate show: `publish "book.epub" --new-feed --label v2`. She gets a

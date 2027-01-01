@@ -75,20 +75,23 @@ def test_page_has_big_button_and_fallback_address():
 def test_page_has_an_android_button_the_app_store_link_and_a_copy_button():
     show = Show("Cesur Yeni Dünya", "Aldous Huxley", "D", f"{BASE}/x/feed.xml", f"{BASE}/x/index.html")
     html = build_page(show).decode("utf-8")
-    # the whole https address follows the scheme: AntennaPod adds http:// to an address that has no scheme of its own
-    assert f'href="antennapod-subscribe://{BASE}/x/feed.xml"' in html
-    assert antennapod_url("https://a.b/c.xml") == "antennapod-subscribe://https://a.b/c.xml"
+    # AntennaPod's own link, with the feed address encoded so it arrives as https (the shorter custom-scheme link is
+    # mangled by Chrome into 'https//', and AntennaPod then looks for a server called 'https')
+    assert antennapod_url("https://a.b/c.xml") == "https://antennapod.org/deeplink/subscribe?url=https%3A%2F%2Fa.b%2Fc.xml"
+    assert antennapod_url("https://a.b/c.xml", "Kitap & Yazar").endswith("&title=Kitap%20%26%20Yazar")
+    assert "antennapod-subscribe://" not in html
+    assert "https://antennapod.org/deeplink/subscribe?url=https%3A%2F%2Ffiles.example.com%2Fx%2Ffeed.xml&amp;title=" in html
     assert 'href="https://play.google.com/store/apps/details?id=de.danoeh.antennapod"' in html
     assert 'id="copy"' in html and f'<code id="feed">{BASE}/x/feed.xml</code>' in html
     assert 'id="iphone"' in html and 'id="android"' in html  # both are in the page; a script hides the other kind of phone
 
 
-def test_page_sends_nothing_to_other_sites_until_a_button_is_tapped():
+def test_page_loads_nothing_from_other_sites():
     show = Show("T", "A", "D", f"{BASE}/x/feed.xml", f"{BASE}/x/index.html")
     html = build_page(show).decode("utf-8")
     # the secret address appears only in links the user taps, never in a script, image or stylesheet from elsewhere
     assert "<script src" not in html and "<link " not in html and "@import" not in html
-    assert html.count("antennapod.org") == 0
+    assert html.count("antennapod.org") == 1  # the one link the user taps on Android
 
 
 # --- publishing ---------------------------------------------------------------------------------------

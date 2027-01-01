@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from email.utils import format_datetime
 from html import escape
+from urllib.parse import quote
 
 ITUNES_NS = "http://www.itunes.com/dtds/podcast-1.0.dtd"
 ATOM_NS = "http://www.w3.org/2005/Atom"
@@ -95,12 +96,16 @@ def podcast_scheme_url(https_url: str) -> str:
 ANTENNAPOD_PLAY_STORE = "https://play.google.com/store/apps/details?id=de.danoeh.antennapod"
 
 
-def antennapod_url(https_url: str) -> str:
+def antennapod_url(https_url: str, title: str = "") -> str:
     """The link that opens AntennaPod, a free podcast app for Android, with this feed ready to follow.
 
-    AntennaPod removes 'antennapod-subscribe://' and adds 'http://' when what is left has no scheme. So the full
-    https address goes after it, or the feed would be fetched unencrypted."""
-    return "antennapod-subscribe://" + https_url
+    It is AntennaPod's own link. The phone hands it straight to the app when the app is installed. The feed address
+    is percent-encoded inside it, so it arrives as https. The shorter 'antennapod-subscribe://https://...' form does
+    not survive a browser: Chrome turns it into 'antennapod-subscribe://https//...', AntennaPod then adds 'http://'
+    in front and looks for a server called 'https'. Without the app, the link opens a page on antennapod.org that
+    explains how to install it, and that site then sees the feed address."""
+    link = "https://antennapod.org/deeplink/subscribe?url=" + quote(https_url, safe="")
+    return link + ("&title=" + quote(title, safe="") if title else "")
 
 
 def build_page(show: Show) -> bytes:
@@ -109,7 +114,7 @@ def build_page(show: Show) -> bytes:
     author = escape(show.author)
     feed = escape(show.feed_url)
     ios_link = escape(podcast_scheme_url(show.feed_url))
-    android_link = escape(antennapod_url(show.feed_url))
+    android_link = escape(antennapod_url(show.feed_url, show.title))
     image = f'<img src="{escape(show.image_url)}" alt="" style="max-width:60%;border-radius:12px">' if show.image_url else ""
     html = f"""<!doctype html>
 <html lang="tr">
@@ -148,8 +153,9 @@ tap the <b>&hellip;</b> button, choose <b>Follow a Show by URL</b>, paste the ad
 <p class="small">2. Sonra bu düğmeye basın / Then tap this button:</p>
 <a class="open" href="{android_link}">AntennaPod'da aç</a>
 <div class="small">
-<p>Başka bir podcast uygulaması kullanıyorsanız (Pocket Casts, Podcast Addict, ...) / With another podcast app: choose
-<b>add by RSS / URL</b> and paste the address below.</p>
+<p>Düğme çalışmazsa ya da başka bir podcast uygulaması kullanıyorsanız (Pocket Casts, Podcast Addict, ...) / If the
+button does not work, or with another podcast app: in AntennaPod tap <b>+</b>, <b>Add Podcast</b>, <b>Add podcast by RSS
+address</b>; in other apps choose <b>add by RSS / URL</b>. Paste the address below.</p>
 </div>
 </div>
 <div class="small">
