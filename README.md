@@ -2,7 +2,8 @@
 
 Turns a Turkish **EPUB** or text-based **PDF** into a folder of MP3 files, one per chapter, read in a **cloned voice**:
 a recording of about a minute of a person's voice is enough. Optionally it publishes the book as a **private podcast**
-that opens in Apple Podcasts on an iPhone, so a listener who is not comfortable with files can still follow along.
+that opens in Apple Podcasts on an iPhone or in a free podcast app on an Android phone, so a listener who is not
+comfortable with files can still follow along.
 
 It was built so a grandmother with poor eyesight could listen to a Turkish novel in her daughter's voice. Everything
 runs on your own Mac: the voice engine ([XTTS v2](https://huggingface.co/coqui/XTTS-v2)), the text processing (in
@@ -289,9 +290,11 @@ Build the book first, then:
 ./audiobook.command publish "kitap.epub"
 ```
 It uploads the finished MP3s and the cover, then prints two addresses:
-- **Link to send.** A page with one big button that opens the show in Apple Podcasts. Open it in Safari on the iPhone.
-  If the button does not open Podcasts, use the feed address.
+- **Link to send.** A page with large buttons. The same link works for both kinds of phone: on an iPhone it shows one
+  button that opens the show in Apple Podcasts (open it in Safari), on an Android phone it shows the steps for
+  AntennaPod (see below). On other devices it shows both. If a button does not work, use the feed address.
 - **Feed address.** In Apple Podcasts: **Library**, the **...** menu, **Follow a Show by URL**, paste, **Follow**.
+  In any Android podcast app: add a podcast by its RSS address or URL, and paste it. The page has a button that copies it.
 
 Notes:
 - Everything sits under a long random folder name, so only people with the link can find it. Anyone who has the link
@@ -303,6 +306,24 @@ Notes:
 - Podcasts keep their own listening position. If you replace the audio of a chapter she has started, she starts that
   chapter again.
 - If you built with `-o`, give `publish` the same `-o`.
+
+### Listening on an Android phone
+Android has no podcast app that every phone has. Google Podcasts, which was the closest thing, was shut down in 2024.
+Any podcast app that can add a show by its address works, because the feed is a standard podcast feed. The page
+suggests **AntennaPod**: it is free, open source, has no account and no ads, and is in Google Play and F-Droid. The
+button opens the show in it, ready to follow. The steps for the listener:
+1. Open the link on the Android phone and install AntennaPod with the first button (free).
+2. Tap the second button, **AntennaPod'da aç**, and tap **Subscribe** in the app.
+3. The episodes appear in order, and the app keeps the listening position.
+
+Other apps that accept a feed address: **Pocket Casts** (paste the address into the search field) and **Podcast
+Addict** (add a podcast by URL). **Spotify** cannot follow a feed you paste in. **YouTube Music** is not built for
+private feeds, I did not find a way. So there is no Spotify or YouTube button.
+
+The button opens a link of the form `antennapod-subscribe://<feed address>`, which the app handles on the phone itself.
+The address never goes to a third-party site. AntennaPod's own "open in AntennaPod" web page would show an install
+guide to people without the app, but it would receive the secret address, so this tool does not use it. Not tested on
+a real Android phone yet: I checked the link format against AntennaPod's source code and the page's HTML.
 
 ### Trying a different voice or speed without disturbing her
 Build the new version, then publish it as a separate show: `publish "book.epub" --new-feed --label v2`. She gets a

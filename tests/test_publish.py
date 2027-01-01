@@ -8,7 +8,7 @@ from typer.testing import CliRunner
 
 from audiobook.cli import app
 from audiobook.errors import ConfigError
-from audiobook.publish.feed import ITUNES_NS, Episode, Show, build_feed, build_page, podcast_scheme_url
+from audiobook.publish.feed import ITUNES_NS, Episode, Show, antennapod_url, build_feed, build_page, podcast_scheme_url
 from audiobook.publish.publisher import PublishError, publish, unpublish
 from audiobook.publish.storage import MemoryStorage, S3Config
 from test_pipeline import make_book, make_pipeline
@@ -70,6 +70,25 @@ def test_page_has_big_button_and_fallback_address():
     assert 'href="podcast://files.example.com/x/feed.xml"' in html
     assert f"{BASE}/x/feed.xml" in html and "Follow a Show by URL" in html and "noindex" in html
     assert podcast_scheme_url("https://a.b/c.xml") == "podcast://a.b/c.xml"
+
+
+def test_page_has_an_android_button_the_app_store_link_and_a_copy_button():
+    show = Show("Cesur Yeni Dünya", "Aldous Huxley", "D", f"{BASE}/x/feed.xml", f"{BASE}/x/index.html")
+    html = build_page(show).decode("utf-8")
+    # the whole https address follows the scheme: AntennaPod adds http:// to an address that has no scheme of its own
+    assert f'href="antennapod-subscribe://{BASE}/x/feed.xml"' in html
+    assert antennapod_url("https://a.b/c.xml") == "antennapod-subscribe://https://a.b/c.xml"
+    assert 'href="https://play.google.com/store/apps/details?id=de.danoeh.antennapod"' in html
+    assert 'id="copy"' in html and f'<code id="feed">{BASE}/x/feed.xml</code>' in html
+    assert 'id="iphone"' in html and 'id="android"' in html  # both are in the page; a script hides the other kind of phone
+
+
+def test_page_sends_nothing_to_other_sites_until_a_button_is_tapped():
+    show = Show("T", "A", "D", f"{BASE}/x/feed.xml", f"{BASE}/x/index.html")
+    html = build_page(show).decode("utf-8")
+    # the secret address appears only in links the user taps, never in a script, image or stylesheet from elsewhere
+    assert "<script src" not in html and "<link " not in html and "@import" not in html
+    assert html.count("antennapod.org") == 0
 
 
 # --- publishing ---------------------------------------------------------------------------------------
