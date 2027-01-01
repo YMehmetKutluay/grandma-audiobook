@@ -8,7 +8,7 @@ from typer.testing import CliRunner
 
 from audiobook.cli import app
 from audiobook.errors import ConfigError
-from audiobook.publish.feed import ITUNES_NS, Episode, Show, build_feed, build_page, podcast_scheme_url
+from audiobook.publish.feed import ITUNES_NS, Episode, Show, antennapod_url, build_feed, build_page, podcast_scheme_url
 from audiobook.publish.publisher import PublishError, publish, unpublish
 from audiobook.publish.storage import MemoryStorage, S3Config
 from test_pipeline import make_book, make_pipeline
@@ -70,6 +70,28 @@ def test_page_has_big_button_and_fallback_address():
     assert 'href="podcast://files.example.com/x/feed.xml"' in html
     assert f"{BASE}/x/feed.xml" in html and "Follow a Show by URL" in html and "noindex" in html
     assert podcast_scheme_url("https://a.b/c.xml") == "podcast://a.b/c.xml"
+
+
+def test_page_has_an_android_button_the_app_store_link_and_a_copy_button():
+    show = Show("Cesur Yeni Dünya", "Aldous Huxley", "D", f"{BASE}/x/feed.xml", f"{BASE}/x/index.html")
+    html = build_page(show).decode("utf-8")
+    # AntennaPod's own link, with the feed address encoded so it arrives as https (the shorter custom-scheme link is
+    # mangled by Chrome into 'https//', and AntennaPod then looks for a server called 'https')
+    assert antennapod_url("https://a.b/c.xml") == "https://antennapod.org/deeplink/subscribe?url=https%3A%2F%2Fa.b%2Fc.xml"
+    assert antennapod_url("https://a.b/c.xml", "Kitap & Yazar").endswith("&title=Kitap%20%26%20Yazar")
+    assert "antennapod-subscribe://" not in html
+    assert "https://antennapod.org/deeplink/subscribe?url=https%3A%2F%2Ffiles.example.com%2Fx%2Ffeed.xml&amp;title=" in html
+    assert 'href="https://play.google.com/store/apps/details?id=de.danoeh.antennapod"' in html
+    assert 'id="copy"' in html and f'<code id="feed">{BASE}/x/feed.xml</code>' in html
+    assert 'id="iphone"' in html and 'id="android"' in html  # both are in the page; a script hides the other kind of phone
+
+
+def test_page_loads_nothing_from_other_sites():
+    show = Show("T", "A", "D", f"{BASE}/x/feed.xml", f"{BASE}/x/index.html")
+    html = build_page(show).decode("utf-8")
+    # the secret address appears only in links the user taps, never in a script, image or stylesheet from elsewhere
+    assert "<script src" not in html and "<link " not in html and "@import" not in html
+    assert html.count("antennapod.org") == 1  # the one link the user taps on Android
 
 
 # --- publishing ---------------------------------------------------------------------------------------

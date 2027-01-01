@@ -69,9 +69,9 @@ def register(app: typer.Typer, shared) -> None:
             )
             if result.deleted:
                 typer.echo(f"Removed {len(result.deleted)} outdated file(s) from the storage.")
-        typer.echo("\nLink to send (open it on the iPhone, then tap the big button):")
+        typer.echo("\nLink to send (open it on the phone, then tap the big button for that phone):")
         typer.echo(f"  {result.page_url}")
-        typer.echo("\nFeed address (Podcasts > Library > ... > Follow a Show by URL):")
+        typer.echo("\nFeed address (for a podcast app that asks for one, e.g. on an iPhone: Podcasts > Library > ... > Follow a Show by URL):")
         typer.echo(f"  {result.feed_url}")
         typer.echo("\nKeep these addresses private: anyone who has them can listen.")
 
